@@ -145,6 +145,18 @@ class MonthForecastTest {
     }
 
     @Test
+    fun `with nothing earned yet the currencies keep the forecast's order`() {
+        val shifts = listOf(
+            shift(1, bar, november.atDay(20), 18, 22), // 80 €
+            shift(2, cafe, november.atDay(21), 8, 16), // 240 zł
+        )
+        val f = forecast(at(november.atDay(1), 0), shifts)
+        assertEquals(listOf("PLN", "EUR"), f.forecast.sortedByValue().map { it.first })
+        assertEquals(listOf("PLN", "EUR"), f.earned.sortedByValue().map { it.first })
+        assertEquals(listOf(0L, 0L), f.earned.sortedByValue().map { it.second })
+    }
+
+    @Test
     fun `a job-month with received pay counts what arrived, all of it earned, with the marker`() {
         val shifts = listOf(
             shift(1, cafe, november.atDay(3), 8, 16), // 240 zł

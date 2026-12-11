@@ -61,8 +61,12 @@ data class MonthForecast(
     /** What is still to come, per currency (only currencies with something planned). */
     val planned: Amounts get() = Amounts(plannedPart.calculatedEarnings.byCurrency.filterValues { it != 0L })
 
-    /** What is over already, in every currency of [forecast] (also those with nothing earned yet). */
-    val earned: Amounts get() = Amounts(forecast.byCurrency.mapValues { (code, value) -> value - plannedPart.calculatedEarnings[code] })
+    /**
+     * What is over already, in every currency of [forecast] (also those with nothing earned yet), in the forecast's
+     * order (largest first), so currencies with equal amounts (e.g. nothing yet) keep that order on screen.
+     */
+    val earned: Amounts
+        get() = Amounts(forecast.sortedByValue().associateTo(LinkedHashMap()) { (code, value) -> code to value - plannedPart.calculatedEarnings[code] })
 
     /** The bonuses inside [earned] (those of job-months with received pay are inside what arrived). */
     val earnedBonuses: Amounts get() = total.countedBonuses - plannedPart.bonuses
