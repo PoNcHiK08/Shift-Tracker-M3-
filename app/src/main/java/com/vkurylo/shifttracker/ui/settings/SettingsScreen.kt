@@ -567,7 +567,7 @@ fun SettingsScreen(
                         colors = TransparentListItem,
                         leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
                         headlineContent = { Text(stringResource(R.string.app_name)) },
-                        supportingContent = { Text(stringResource(R.string.version, BuildConfig.VERSION_NAME)) },
+                        supportingContent = { Text(stringResource(R.string.version, AppVersion)) },
                     )
                 }
             }
@@ -848,3 +848,6 @@ private fun SyncDecisionDialog(decision: SyncDecision, viewModel: SettingsViewMo
         )
     }
 }
+
+/** The version as Settings → About shows it: the versionName and this build's versionCode, e.g. "1.0.0 (240)". */
+internal val AppVersion: String get() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"

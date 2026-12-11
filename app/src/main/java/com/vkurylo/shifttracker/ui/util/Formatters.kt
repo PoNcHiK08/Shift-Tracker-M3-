@@ -25,7 +25,7 @@ val WeekDays: List<DayOfWeek> = DayOfWeek.entries
 
 @Composable
 @ReadOnlyComposable
-fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT // a configuration always has one
 
 object Formatters {
     /**

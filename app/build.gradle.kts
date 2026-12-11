@@ -44,9 +44,10 @@ android {
         applicationId = "com.vkurylo.shifttracker"
         minSdk = 26
         targetSdk = 37
-        // CI passes the run number so every build installs over the previous one.
+        // CI passes the run number + 100 so every build installs over the previous one (see build-apk.yml).
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = "1.0.${System.getenv("VERSION_CODE") ?: "0"}"
+        // The app's version. A release is the tag v<versionName> (docs/play-release.md, "Releasing a version").
+        versionName = "1.0.0"
         buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -103,6 +104,15 @@ android {
 
     androidResources {
         generateLocaleConfig = true
+    }
+
+    // Settings → Language can pick any of the app's languages, not only the phone's, and Google Play installs only the
+    // phone's languages from a bundle split by language: an app installed from Play would then show the default
+    // (Ukrainian) strings after switching to English or Polish. So every install from the bundle holds all of them.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     testOptions {

@@ -16,7 +16,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vkurylo.shifttracker.BuildConfig
 import com.vkurylo.shifttracker.R
 import com.vkurylo.shifttracker.data.local.ShiftDatabase
 import com.vkurylo.shifttracker.data.sync.FakeCloudAuth
@@ -67,7 +66,7 @@ class SettingsAboutLinksTest {
     @Test
     fun withASiteAboutLinksThePrivacyPolicyAndTheDeletionPage() {
         showSettings("https://demo-project.web.app")
-        val version = str(R.string.version, BuildConfig.VERSION_NAME)
+        val version = str(R.string.version, AppVersion)
         scrollTo(version)
 
         scrollTo(str(R.string.privacy_policy))
@@ -82,7 +81,7 @@ class SettingsAboutLinksTest {
     @Test
     fun withoutASiteAboutShowsOnlyTheVersion() {
         showSettings("")
-        scrollTo(str(R.string.version, BuildConfig.VERSION_NAME))
+        scrollTo(str(R.string.version, AppVersion))
         assertTrue(composeRule.onAllNodesWithText(str(R.string.privacy_policy)).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText(str(R.string.delete_account_page)).fetchSemanticsNodes().isEmpty())
     }
