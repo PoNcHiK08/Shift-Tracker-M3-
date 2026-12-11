@@ -88,6 +88,13 @@
     <string name="bonus_hint">Premia zwiększa zarobki z danego dnia, ale nie zmienia godzin ani średniej stawki.</string>
     <string name="bonus_for_job">Premia · %1$s</string>
     <string name="including_bonuses">w tym premie %1$s</string>
+    <!-- Earned so far, still planned, and the forecast (the two together) for a month in progress or still to come. -->
+    <string name="forecast_value">Prognoza: %1$s</string>
+    <string name="planned_value">Zaplanowane: %1$s</string>
+    <string name="planned">Zaplanowane</string>
+    <string name="forecast">Prognoza</string>
+    <string name="job_earned_planned">zarobione %1$s · zaplanowane %2$s</string>
+    <string name="forecast_info">Prognoza to suma tego, co zarobione, i tego, co zaplanowane — tylko z danych w aplikacji: wpisanych lub zaimportowanych zmian, premii, pensji i otrzymanych wypłat. Nic nie jest szacowane.\n\nZmiana liczy się jako zarobiona, gdy się skończy (ta, która trwa teraz, jest jeszcze zaplanowana), premia za dzień — w swoim dniu, pensja i premia za cały miesiąc — gdy miesiąc minie. Jeśli dla pracy jest wpisana otrzymana wypłata za ten miesiąc, liczy się ona.\n\nZ czasem prognoza się nie zmienia, zmienia się tylko podział.</string>
     <string name="bonuses_value">premie %1$s</string>
 
     <!-- Crash report -->
@@ -318,6 +325,12 @@
         <item quantity="few">Stawka zaktualizowana w %1$d zmianach</item>
         <item quantity="many">Stawka zaktualizowana w %1$d zmianach</item>
         <item quantity="other">Stawka zaktualizowana w %1$d zmiany</item>
+    </plurals>
+    <plurals name="planned_shifts">
+        <item quantity="one">jeszcze %1$d zmiana</item>
+        <item quantity="few">jeszcze %1$d zmiany</item>
+        <item quantity="many">jeszcze %1$d zmian</item>
+        <item quantity="other">jeszcze %1$d zmiany</item>
     </plurals>
     <plurals name="shift_count">
         <item quantity="one">%1$d zmiana</item>

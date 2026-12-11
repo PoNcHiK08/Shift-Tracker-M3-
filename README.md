@@ -61,6 +61,18 @@ otherwise English.
   figure mixes received and calculated pay). Hours, shift counts, the average hourly rate, the day panel and dots,
   and **weekly totals stay calculated**. Several payments for a month are summed, so entering only an advance makes
   the month show just that amount until the rest is entered. Delete the payments and the calculated figure is back.
+- **Earned, planned and forecast** — a month's money is split by time, only from what is in the app (shifts entered
+  or imported, bonuses, fixed salaries, received pay; nothing is extrapolated). **Earned**: shifts that have ended
+  (one going on now is still planned), bonuses for a day from that day on, and a fixed salary and whole-month bonuses
+  once the month is over. **Planned**: the rest, worked out exactly like the month totals (each shift's saved rates,
+  the second rate's window, the unpaid break, the real time on the nights the clocks change; an overnight shift
+  belongs to the month it starts in; Gross or Net per the setting). **Forecast** = earned + planned, which is the
+  month's total: time never changes it, only the split. A job-month with received pay counts what arrived, all of it
+  earned, with the Received tag. Currencies are never added together. The calendar's "Earned this month" tile shows
+  what is earned so far, with "Forecast: X" under it in the month in progress and "Planned: X" in a month still to
+  come (the line stays, empty, in a past month, so the strip keeps its height). Summary → Month shows "Planned"
+  (and how many shifts) and "Forecast" under what is earned, and "earned X · planned Y" for each job. The numbers
+  roll like the other totals and move by themselves when a shift ends or a day starts. The widget is unchanged.
 - **Calendar** — swipeable month grid with colored dots per job. Tapping a day morphs its cell from a circle into an
   M3 Expressive squircle and shows that day in a Bento panel right under the grid (shift/bonus cards, day total,
   "Add shift" / "Bonus"), so you can tap through days without opening and closing a sheet. The month's earnings,

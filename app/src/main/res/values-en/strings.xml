@@ -88,6 +88,13 @@
     <string name="bonus_hint">A bonus adds to the day\'s earnings but doesn\'t change hours or the average rate.</string>
     <string name="bonus_for_job">Bonus · %1$s</string>
     <string name="including_bonuses">incl. bonuses %1$s</string>
+    <!-- Earned so far, still planned, and the forecast (the two together) for a month in progress or still to come. -->
+    <string name="forecast_value">Forecast: %1$s</string>
+    <string name="planned_value">Planned: %1$s</string>
+    <string name="planned">Planned</string>
+    <string name="forecast">Forecast</string>
+    <string name="job_earned_planned">earned %1$s · planned %2$s</string>
+    <string name="forecast_info">The forecast is what\'s earned plus what\'s planned, only from what\'s in the app: shifts entered or imported, bonuses, salary and pay received. Nothing is extrapolated.\n\nA shift counts as earned once it ends (one going on now is still planned), a bonus on its day, a salary and a whole-month bonus once the month is over. If pay received for this month is entered for a job, that counts instead.\n\nTime never changes the forecast, only the split.</string>
     <string name="bonuses_value">bonuses %1$s</string>
 
     <!-- Crash report -->
@@ -314,6 +321,10 @@
     <plurals name="apply_rate_done">
         <item quantity="one">Rate updated on %1$d shift</item>
         <item quantity="other">Rate updated on %1$d shifts</item>
+    </plurals>
+    <plurals name="planned_shifts">
+        <item quantity="one">%1$d more shift</item>
+        <item quantity="other">%1$d more shifts</item>
     </plurals>
     <plurals name="shift_count">
         <item quantity="one">%1$d shift</item>

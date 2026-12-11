@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkurylo.shifttracker.domain.calc.JobYearReconciliation
+import com.vkurylo.shifttracker.domain.calc.MonthForecast
 import com.vkurylo.shifttracker.domain.calc.PayReconciler
 import com.vkurylo.shifttracker.domain.calc.PayReconciliation
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
@@ -23,6 +24,7 @@ import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.domain.repository.PayoutRepository
 import com.vkurylo.shifttracker.domain.repository.PreferencesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRepository
+import com.vkurylo.shifttracker.ui.util.tickingAt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +34,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import java.time.Clock
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
@@ -96,6 +100,11 @@ data class SummaryUiState(
     val receivedPay: List<PayReconciliation> = emptyList(),
     /** Year view: per job with received pay, over the months that have it. */
     val receivedPayYear: List<JobYearReconciliation> = emptyList(),
+    /**
+     * Month view of the month in progress or one still to come (or a past one while its last night shift still
+     * runs): the month's money split into earned, planned and the forecast ([summary] is its total). Null otherwise.
+     */
+    val forecast: MonthForecast? = null,
     /** Shown for zero totals (no entries): the latest job's currency. */
     val defaultCurrency: String = Currencies.DEFAULT,
     val loading: Boolean = true,
@@ -110,6 +119,7 @@ class SummaryViewModel @Inject constructor(
     jobRepository: JobRepository,
     preferencesRepository: PreferencesRepository,
     payoutRepository: PayoutRepository,
+    private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
 
     private val period = savedStateHandle.getStateFlow(KEY_PERIOD, SummaryPeriod.MONTH.name)
@@ -144,7 +154,18 @@ class SummaryViewModel @Inject constructor(
                     receivedPayYear = receivedPayYear(range, jobs, shifts, bonuses, payouts),
                     defaultCurrency = Currencies.defaultFor(jobs),
                     loading = false,
-                )
+                ) to { now: Instant -> MonthForecast.of(YearMonth.from(range.from), shifts, bonuses, jobs, mode, payouts, now) }
+            }
+        }
+        // A month is split into earned and planned at the current moment, and again when a shift ends or a day starts.
+        .flatMapLatest { (state, forecastAt) ->
+            if (state.range.period != SummaryPeriod.MONTH) {
+                flowOf(state)
+            } else {
+                tickingAt(clock, MonthForecast::nextChangeAt, forecastAt).map { forecast ->
+                    val shown = forecast.hasPlanned || !forecast.month.isBefore(YearMonth.from(forecast.today))
+                    state.copy(forecast = forecast.takeIf { shown })
+                }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummaryUiState())

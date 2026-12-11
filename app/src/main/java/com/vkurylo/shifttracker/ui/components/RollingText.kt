@@ -1,5 +1,6 @@
 package com.vkurylo.shifttracker.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -68,6 +70,32 @@ fun RollingAmounts(
         Column(modifier, horizontalAlignment = horizontalAlignment) {
             lines.forEach { (code, value) ->
                 key(code) { RollingMoney(grosze = value, currency = code, style = style, color = color) }
+            }
+        }
+    }
+}
+
+/**
+ * Totals per currency inside a label, e.g. "Forecast: 1 200,00 zł" ([label] is a string with one %1$s for the amount),
+ * the amount rolling like [RollingMoney]. The largest currency is in the label; each other one is on its own line
+ * under it, so a narrow place never cuts one off. With none, zero in [fallbackCurrency].
+ */
+@Composable
+fun RollingAmountsLabel(
+    @StringRes label: Int,
+    amounts: Amounts,
+    fallbackCurrency: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    val locale = currentLocale()
+    val lines = amounts.sortedByValue().ifEmpty { listOf(fallbackCurrency to 0L) }
+    Column(modifier) {
+        lines.forEachIndexed { index, (code, value) ->
+            key(code) {
+                val money = Formatters.money(value, code, locale)
+                RollingText(text = if (index == 0) stringResource(label, money) else money, value = value, style = style, color = color)
             }
         }
     }
