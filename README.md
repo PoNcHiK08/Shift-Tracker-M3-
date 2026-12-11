@@ -138,9 +138,10 @@ Every push builds the app on GitHub Actions:
 - **Google Play bundle:** with your release key in the `SIGNING_*` secrets, every run's artifact also holds
   `ShiftTracker-<versionCode>.aab`, signed with that key (the Play upload key). Releasing on Play, step by step:
   [docs/play-release.md](docs/play-release.md).
-- **Versions:** a tag `v<versionName>` (e.g. `v1.0.0`) publishes the GitHub release *Shift Tracker &lt;versionName&gt;*
-  with the APK and the AAB, both signed with your release key, and the release notes from
-  `docs/release-notes/<versionName>/` ([how](docs/play-release.md#releasing-a-version)).
+- **Versions:** *Actions → Build APK → Run workflow* with **version** (e.g. `1.0.0`), or a pushed tag
+  `v<versionName>`, publishes the GitHub release *Shift Tracker &lt;versionName&gt;* with the APK and the AAB, both
+  signed with your release key, and the release notes from `docs/release-notes/<versionName>/`; Run workflow creates
+  the tag only once the build has passed ([how](docs/play-release.md#releasing-a-version)).
 
 All builds are signed with the same development key (`app/signing/dev.keystore`), so a new build installs
 as an update over the old one and keeps your data. Android will ask to allow installs from your browser /

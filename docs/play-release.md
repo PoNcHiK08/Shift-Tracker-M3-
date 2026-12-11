@@ -33,7 +33,7 @@ The artifact is kept for 30 days. The `latest-build` GitHub release holds only t
 up with every run, on any branch, so each new run's AAB has a higher versionCode than every earlier one, which is
 what Play requires. Two things to know:
 - Play refuses a versionCode it already has. A **re-run** keeps its run number, so after uploading, use a **new** run
-  for the next upload (push a commit, or *Run workflow* on the Build APK page).
+  for the next upload (push a commit, or *Run workflow* on the Build APK page with **version** left empty).
 - **Renaming `.github/workflows/build-apk.yml`** restarts the run number at 1. If you ever do, raise the `+ 100` in
   that file above the last versionCode you uploaded.
 
@@ -50,24 +50,33 @@ A local build has cloud sync only with your `app/google-services.json` in place.
 
 ## Releasing a version
 
-A version's name is `versionName` in `app/build.gradle.kts` (1.0.0 now). Its release is the tag `v<versionName>`:
+A version's name is `versionName` in `app/build.gradle.kts` (1.0.0 now). Its release is the tag `v<versionName>` and
+the GitHub release **Shift Tracker &lt;versionName&gt;**.
 
 1. Write the release notes in `docs/release-notes/<versionName>/uk.txt`, `en.txt` and `pl.txt`, each at most 500
    characters (Play's limit), and set `versionName` in the same pull request. Merge it.
-2. Tag the merged commit and push the tag:
-   ```bash
-   git tag v1.0.0 <commit> && git push origin v1.0.0
-   ```
-3. **Build APK** runs for the tag. On top of a normal run it:
-   - stops if the tag doesn't match `versionName`, a notes file is missing or too long, the `SIGNING_*` secrets or
-     `GOOGLE_SERVICES_JSON` aren't set (a release is never signed with the dev key), or lint finds an error;
-   - publishes the GitHub release **Shift Tracker &lt;versionName&gt;** with `ShiftTracker-<versionName>.apk` and
-     `ShiftTracker-<versionName>-<versionCode>.aab`, the notes in three languages, the versionCode and the
-     certificate's SHA-1 and SHA-256. It doesn't touch `latest-build`.
+2. Start the release, either way:
+   - **From the browser or phone:** GitHub → **Actions** → **Build APK** (left, under *All workflows*) →
+     **Run workflow** (right, above the list of runs) → *Use workflow from*: the default branch
+     (`claude/link-review-1f6y6c`) → **version**: `1.0.0` → the green **Run workflow**. The run creates the tag
+     `v1.0.0` itself, on the commit it built, and only at the very end, once everything below has passed.
+   - **With git:** tag the merged commit and push the tag:
+     ```bash
+     git tag v1.0.0 <commit> && git push origin v1.0.0
+     ```
+3. **Build APK** then works as a release. On top of a normal run it:
+   - stops before building if the version isn't `versionName`, a notes file is missing or too long, or a release of
+     that version (with Run workflow, also its tag) already exists: nothing is ever overwritten;
+   - stops if the `SIGNING_*` secrets or `GOOGLE_SERVICES_JSON` aren't set (a release is never signed with the dev
+     key), or if `lintRelease`, the unit tests or `check-apk-cloud-sync.sh` fail. Nothing is published then, and with
+     Run workflow no tag is created either, so you can fix it and run again;
+   - publishes the release with `ShiftTracker-<versionName>.apk` and `ShiftTracker-<versionName>-<versionCode>.aab`,
+     the notes in three languages, the versionCode and the certificate's SHA-1 and SHA-256. It doesn't touch
+     `latest-build`.
 4. Upload that AAB to the Play track and paste each language's notes into the release.
 
-For the next version, raise `versionName` (e.g. 1.0.1) with new notes and a new tag. A tag's run can't be repeated
-for Play: a re-run keeps its versionCode, which Play already has.
+For the next version, raise `versionName` (e.g. 1.0.1) and add its notes: a version is released once. Leave
+**version** empty in Run workflow for a normal build (as before).
 
 ## Checklist (by hand, in this order)
 
