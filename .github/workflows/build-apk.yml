@@ -4,21 +4,25 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release: the version to publish, e.g. 1.0.0 (must be versionName). Empty: a normal build.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
+# A new push cancels the older build of the same branch; a release run is never cancelled and doesn't cancel one.
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-${{ github.ref }}${{ inputs.version && '-release' || '' }}
+  cancel-in-progress: ${{ !inputs.version }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # Set only for a release: a pushed tag v<versionName>, e.g. v1.0.0 (see docs/play-release.md, "Releasing a version").
-      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -32,21 +36,67 @@ jobs:
       - name: Set version code
         run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
 
-      # A release tag must name the app's versionName (app/build.gradle.kts) and have its release notes in Ukrainian,
-      # English and Polish (docs/release-notes/<versionName>/), each within Google Play's 500 characters.
-      - name: Check the release tag and its notes
-        if: env.RELEASE_TAG != ''
+      # A release is either a pushed tag v<versionName> (e.g. v1.0.0) or Run workflow with "version" (e.g. 1.0.0), which
+      # creates the tag v<version> on the built commit only at the very end, once everything below has passed. Either
+      # way the version must be versionName in app/build.gradle.kts, its release notes must be in Ukrainian, English
+      # and Polish (docs/release-notes/<version>/), each within Google Play's 500 characters, and no release of that
+      # version may exist yet (nor, for Run workflow, its tag): nothing is ever overwritten. Sets RELEASE_TAG,
+      # RELEASE_NEW_TAG and VERSION_NAME for the steps below; a normal build leaves them unset.
+      - name: Is this a release?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '' }}
         run: |
-          version=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
-          [ "v$version" = "$RELEASE_TAG" ] \
-            || { echo "::error::The tag $RELEASE_TAG doesn't match versionName \"$version\" in app/build.gradle.kts."; exit 1; }
+          if [ -n "$VERSION_INPUT" ]; then
+            version=${VERSION_INPUT#v}
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+              || { echo "::error::\"$VERSION_INPUT\" isn't a version like 1.0.0."; exit 1; }
+            [[ "$GITHUB_REF" == refs/heads/* ]] \
+              || { echo "::error::Run a release from a branch (\"Use workflow from\"), not $GITHUB_REF."; exit 1; }
+            tag="v$version"
+            new_tag=true
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag=$GITHUB_REF_NAME
+            version=${tag#v}
+            new_tag=false
+          else
+            echo "Not a release: a normal build."
+            exit 0
+          fi
+          version_name=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          [ "$version" = "$version_name" ] \
+            || { echo "::error::Release $tag: versionName in app/build.gradle.kts is \"$version_name\", not \"$version\"."; exit 1; }
           for lang in uk en pl; do
             notes="docs/release-notes/$version/$lang.txt"
             [ -s "$notes" ] || { echo "::error::$notes is missing."; exit 1; }
             length=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read().rstrip("\n")))' "$notes")
             [ "$length" -le 500 ] || { echo "::error::$notes has $length characters; Google Play takes at most 500."; exit 1; }
           done
-          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          if [ "$new_tag" = true ]; then
+            found=0
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || found=$?
+            [ "$found" = 2 ] || {
+              if [ "$found" = 0 ]; then
+                echo "::error::The tag $tag already exists: version $version was released (or tagged) before. Raise versionName for a new release."
+              else
+                echo "::error::Couldn't check whether the tag $tag exists (git ls-remote exit $found)."
+              fi
+              exit 1
+            }
+          fi
+          if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .html_url 2>&1); then
+            echo "::error::The release $tag already exists ($existing). Nothing is overwritten: raise versionName for a new release."
+            exit 1
+          elif ! grep -q "HTTP 404" <<< "$existing"; then
+            echo "::error::Couldn't check whether the release $tag exists: $existing"
+            exit 1
+          fi
+          {
+            echo "RELEASE_TAG=$tag"
+            echo "RELEASE_NEW_TAG=$new_tag"
+            echo "VERSION_NAME=$version"
+          } >> "$GITHUB_ENV"
+          echo "Release $tag (versionName $version): built, signed with your key and checked before anything is published."
 
       - uses: actions/setup-java@v4
         with:
@@ -226,8 +276,11 @@ jobs:
             app/build/reports/tests/
             app/build/reports/lint-results-*.html
 
-      # A release tag (v<versionName>): a GitHub release "Shift Tracker <versionName>" with the APK and the AAB, both
-      # signed with your key, and the release notes in three languages. Never touches "latest-build".
+      # A release (see "Is this a release?"): only now, with everything above passed, Run workflow creates the tag
+      # v<version> on the commit this run built, then the GitHub release "Shift Tracker <version>" gets the APK, the AAB
+      # (both signed with your key) and the notes in three languages. Both use this run's GITHUB_TOKEN, so the new tag
+      # doesn't start another run. If the release can't be made, a tag this run created is removed again. Never
+      # touches "latest-build".
       - name: Publish the release
         if: env.RELEASE_TAG != ''
         env:
@@ -251,17 +304,30 @@ jobs:
             echo
             echo "\`$(basename "$apk")\` installs over earlier builds signed with the same key. Upload \`$(basename "$aab")\` to Google Play."
           } > dist/release-notes.md
-          gh release create "$RELEASE_TAG" "$apk" "$aab" \
-            --verify-tag \
-            --title "Shift Tracker ${VERSION_NAME}" \
-            --notes-file dist/release-notes.md
+          if [ "$RELEASE_NEW_TAG" = true ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" --silent \
+              || { echo "::error::Couldn't create the tag $RELEASE_TAG on ${GITHUB_SHA::7} (did it appear meanwhile?). Nothing was published."; exit 1; }
+            echo "Tag $RELEASE_TAG created on ${GITHUB_SHA::7}."
+          fi
+          if ! gh release create "$RELEASE_TAG" "$apk" "$aab" \
+              --verify-tag \
+              --title "Shift Tracker ${VERSION_NAME}" \
+              --notes-file dist/release-notes.md; then
+            if [ "$RELEASE_NEW_TAG" = true ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" --silent \
+                && echo "Removed the tag $RELEASE_TAG this run created." \
+                || echo "::warning::Couldn't remove the tag $RELEASE_TAG this run created: delete it before trying again."
+            fi
+            echo "::error::Couldn't publish the release $RELEASE_TAG (does it exist already?)."
+            exit 1
+          fi
 
       # A permanent download link that always points at the newest build of the default branch:
       # https://github.com/<owner>/<repo>/releases/download/latest-build/ShiftTracker.apk
       # Other branches and pull requests only upload the workflow artifact above, so a feature branch
       # (e.g. one with a database migration) never replaces the APK behind this link.
       - name: Publish "latest-build" release
-        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && env.RELEASE_TAG == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
