@@ -1,5 +1,6 @@
 package com.vkurylo.shifttracker
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -11,9 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vkurylo.shifttracker.ui.navigation.HOME_BAR_TAG
+import com.vkurylo.shifttracker.ui.settings.AppVersion
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -58,7 +59,7 @@ class HomeFloatingBarLayoutTest {
 
         val settings = activityString(R.string.nav_settings)
         composeRule.onNode(hasText(settings) and hasClickAction()).performClick()
-        val version = activityString(R.string.version, BuildConfig.VERSION_NAME)
+        val version = activityString(R.string.version, AppVersion)
         composeRule.waitUntilAtLeastOneExists(hasScrollAction(), 10_000)
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(version))
         composeRule.waitForIdle()

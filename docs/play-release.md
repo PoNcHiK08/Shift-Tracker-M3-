@@ -48,6 +48,27 @@ SIGNING_KEY_PASSWORD=… VERSION_CODE=1000 ./gradlew bundleRelease
 
 A local build has cloud sync only with your `app/google-services.json` in place.
 
+## Releasing a version
+
+A version's name is `versionName` in `app/build.gradle.kts` (1.0.0 now). Its release is the tag `v<versionName>`:
+
+1. Write the release notes in `docs/release-notes/<versionName>/uk.txt`, `en.txt` and `pl.txt`, each at most 500
+   characters (Play's limit), and set `versionName` in the same pull request. Merge it.
+2. Tag the merged commit and push the tag:
+   ```bash
+   git tag v1.0.0 <commit> && git push origin v1.0.0
+   ```
+3. **Build APK** runs for the tag. On top of a normal run it:
+   - stops if the tag doesn't match `versionName`, a notes file is missing or too long, the `SIGNING_*` secrets or
+     `GOOGLE_SERVICES_JSON` aren't set (a release is never signed with the dev key), or lint finds an error;
+   - publishes the GitHub release **Shift Tracker &lt;versionName&gt;** with `ShiftTracker-<versionName>.apk` and
+     `ShiftTracker-<versionName>-<versionCode>.aab`, the notes in three languages, the versionCode and the
+     certificate's SHA-1 and SHA-256. It doesn't touch `latest-build`.
+4. Upload that AAB to the Play track and paste each language's notes into the release.
+
+For the next version, raise `versionName` (e.g. 1.0.1) with new notes and a new tag. A tag's run can't be repeated
+for Play: a re-run keeps its versionCode, which Play already has.
+
 ## Checklist (by hand, in this order)
 
 ### 1. Firebase: publish the rules
@@ -92,7 +113,8 @@ workflow passes it to the build.
 2. **Test and release → Testing → Closed testing** → create a track (e.g. *Testers*) → **Create release**.
 3. **Play App Signing**: accept the default (Google keeps the app signing key). Your CI release key becomes the
    **upload key** when you upload the first AAB.
-4. Upload `ShiftTracker-<versionCode>.aab`, add release notes (uk, en, pl), save. Don't roll out yet: finish steps 5–7
+4. Upload the AAB from the GitHub release **Shift Tracker 1.0.0** (`ShiftTracker-1.0.0-<versionCode>.aab`), paste
+   the release notes from `docs/release-notes/1.0.0/` (uk, en, pl), save. Don't roll out yet: finish steps 5–7
    first.
 
 ### 5. Firebase: the Play signing key's fingerprints
@@ -175,7 +197,8 @@ testers in for the whole 14 days.
 
 ## Updating later
 
-- New version: a new CI run → its AAB → upload to the track (versionCode is higher by itself).
+- New version: raise `versionName`, add its notes and push the tag (see "Releasing a version"), then upload the
+  release's AAB to the track (versionCode is higher by itself).
 - New rules (`firestore.rules` changed): publish them **before** the release that needs them reaches phones.
 - Policy changes: edit `web/public/privacy.html` (all three languages and the "Last updated" date), deploy hosting.
 - Renaming the app: `app_name` in `values/strings.xml`, the pages' `<title>` and text, and the Play listing.

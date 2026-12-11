@@ -1,0 +1,6 @@
+Shift Tracker 1.0.0 — pierwsze wydanie do testów zamkniętych.
+• Zmiany, stawki (również nocna), premie, pensja i otrzymane wypłaty: zarobki za dzień, tydzień, miesiąc i rok.
+• Nowość: prognoza miesiąca — zarobione, zaplanowane i prognoza, tylko z Twoich danych.
+• Język polski; przy pierwszym uruchomieniu — język telefonu.
+• Opcjonalna synchronizacja w chmurze przez Google i usuwanie konta w Ustawieniach.
+• Widżet z kalendarzem zmian.

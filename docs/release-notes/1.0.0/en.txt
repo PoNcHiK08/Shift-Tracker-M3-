@@ -1,0 +1,6 @@
+Shift Tracker 1.0.0 — the first release for closed testing.
+• Shifts, rates (a night rate too), bonuses, salary and pay received: earnings per day, week, month and year.
+• New: the month's forecast — earned, planned and the forecast, only from your own data.
+• Polish; the first launch uses the phone's language.
+• Optional cloud sync with Google, and Delete account in Settings.
+• Home-screen widget with your shift calendar.
