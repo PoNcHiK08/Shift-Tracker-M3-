@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -38,7 +37,6 @@ import com.vkurylo.shifttracker.domain.repository.ShiftRepository
 import com.vkurylo.shifttracker.ui.calendar.CalendarViewModel
 import com.vkurylo.shifttracker.ui.calendar.ForecastLine
 import com.vkurylo.shifttracker.ui.calendar.MONTH_TILE_AMOUNT
-import com.vkurylo.shifttracker.ui.calendar.MONTH_TILE_EARNINGS
 import com.vkurylo.shifttracker.ui.calendar.MONTH_TILE_FORECAST
 import com.vkurylo.shifttracker.ui.calendar.MonthStrip
 import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
@@ -248,7 +246,7 @@ class MonthForecastUiTest {
     private fun runBlockingUpsert(payout: Payout) = kotlinx.coroutines.runBlocking { payouts.upsert(payout) }
 
     @Test
-    fun theTileShowsWhatIsEarnedWithTheForecastLineAndKeepsItsHeightInAPastMonth() {
+    fun theTileShowsWhatIsEarnedWithTheForecastLineAndAnEmptyLineInAPastMonth() {
         val forecast = MonthForecast.of(month, shifts, bonuses, jobs, EarningsMode.GROSS, emptyList(), clock.now, zone)
         var line by mutableStateOf(ForecastLine.FORECAST)
         composeRule.setContent {
@@ -262,15 +260,12 @@ class MonthForecastUiTest {
         composeRule.onNodeWithText(context.getString(R.string.forecast_value, money(477_000, "PLN"))).assertIsDisplayed()
         // Another currency gets a line of its own under the label.
         composeRule.onNodeWithText(money(18_000, "EUR")).assertIsDisplayed()
-        val withForecast = composeRule.onNodeWithTag(MONTH_TILE_EARNINGS).getUnclippedBoundsInRoot()
 
         line = ForecastLine.NONE
         composeRule.waitForIdle()
         composeRule.onNodeWithText(context.getString(R.string.forecast_value, money(477_000, "PLN"))).assertDoesNotExist()
+        // The line stays (empty), so the strip keeps its height: measured in MonthStripLayoutTest, with real text.
         composeRule.onNodeWithTag(MONTH_TILE_FORECAST).assertExists()
-        val without = composeRule.onNodeWithTag(MONTH_TILE_EARNINGS).getUnclippedBoundsInRoot()
-        // One currency's line stays reserved, so swiping to a past month doesn't move the grid by it.
-        assertTrue("the tile shrank by more than the second currency's line", (withForecast.bottom - without.bottom).value < 20f)
 
         line = ForecastLine.PLANNED
         composeRule.waitForIdle()
