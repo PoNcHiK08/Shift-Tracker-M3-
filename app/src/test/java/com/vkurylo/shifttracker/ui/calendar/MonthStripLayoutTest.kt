@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -15,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vkurylo.shifttracker.domain.calc.MonthForecast
 import com.vkurylo.shifttracker.domain.model.Amounts
 import com.vkurylo.shifttracker.domain.model.MonthSummary
 import com.vkurylo.shifttracker.ui.util.RECEIVED_TAG
@@ -27,6 +31,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Locale
 
 /**
@@ -50,14 +56,14 @@ class MonthStripLayoutTest {
     )
     private val total = Formatters.money(summary.totalEarnings["PLN"], "PLN", Locale.US)
 
-    private fun show(fontScale: Float, summary: MonthSummary = this.summary) {
+    private fun show(fontScale: Float, summary: MonthSummary = this.summary, forecast: MonthForecast? = null, line: ForecastLine = ForecastLine.NONE) {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 ShiftTrackerTheme(darkTheme = true, dynamicColor = false) {
                     // The calendar's width on a 384 dp phone (12 dp padding on each side).
                     Box(Modifier.width(384.dp).padding(horizontal = 12.dp)) {
-                        MonthStrip(summary, defaultCurrency = "PLN")
+                        MonthStrip(summary, defaultCurrency = "PLN", forecast = forecast, forecastLine = line)
                     }
                 }
             }
@@ -197,5 +203,56 @@ class MonthStripLayoutTest {
         show(fontScale = 2f, summary = summary.copy(shiftEarnings = Amounts.of("PLN", 1_234_567)))
         composeRule.onNodeWithTag(RECEIVED_TAG, useUnmergedTree = true).assertDoesNotExist()
         assertLinedUp()
+    }
+
+    // --- What is earned so far, and the forecast line under it -------------------------------------------------
+
+    /** 1 477 zł for the month: 655 zł earned, 822 zł still planned. */
+    private val forecast = MonthForecast(
+        month = YearMonth.of(2026, 11),
+        total = summary,
+        plannedPart = summary.copy(shiftEarnings = Amounts.of("PLN", 82_200), bonuses = Amounts.EMPTY, shiftCount = 3, bonusCount = 0),
+        nextChangeAt = null,
+        today = LocalDate.of(2026, 11, 15),
+    )
+
+    private fun assertForecastFits(scale: Float) {
+        show(fontScale = scale, forecast = forecast, line = ForecastLine.FORECAST)
+        val (earnings, hours, shifts) = assertLinedUp()
+        assertInside(Formatters.money(65_500, "PLN", Locale.US), earnings)
+        assertInside("Forecast: " + Formatters.money(147_700, "PLN", Locale.US), earnings)
+        assertInside("43", hours)
+        assertInside("6", shifts)
+    }
+
+    @Test
+    fun theForecastLineFitsUnderTheEarnedAmountAndTheStripStillLinesUp() {
+        assertForecastFits(1f)
+        val earnings = bounds(MONTH_TILE_EARNINGS)
+        val height = (earnings.bottom - earnings.top).value
+        assertTrue("strip is $height dp high", height in 72f..90f)
+    }
+
+    @Test
+    fun withAHugeFontTheForecastLineIsNotCutEither() = assertForecastFits(2f)
+
+    @Test
+    fun aPastMonthKeepsTheLineEmptySoEveryMonthIsAsTall() {
+        var line by mutableStateOf(ForecastLine.FORECAST)
+        composeRule.setContent {
+            ShiftTrackerTheme(darkTheme = true, dynamicColor = false) {
+                Box(Modifier.width(384.dp).padding(horizontal = 12.dp)) {
+                    MonthStrip(summary, defaultCurrency = "PLN", forecast = forecast, forecastLine = line)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val withLine = bounds(MONTH_TILE_EARNINGS)
+        line = ForecastLine.NONE
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(MONTH_TILE_FORECAST).assertExists()
+        composeRule.onNodeWithText("Forecast: " + Formatters.money(147_700, "PLN", Locale.US)).assertDoesNotExist()
+        val empty = bounds(MONTH_TILE_EARNINGS)
+        assertEquals((withLine.bottom - withLine.top).value, (empty.bottom - empty.top).value, 0.5f)
     }
 }

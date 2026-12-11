@@ -63,6 +63,10 @@ object DataModule {
     @Provides
     fun provideWallClock(): WallClock = WallClock.System
 
+    /** The current moment (what is earned and what is still planned); time zones come from the phone. */
+    @Provides
+    fun provideClock(): java.time.Clock = java.time.Clock.systemUTC()
+
     @Provides
     fun provideJobDao(db: ShiftDatabase): JobDao = db.jobDao()
 

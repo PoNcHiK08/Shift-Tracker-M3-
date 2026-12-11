@@ -79,6 +79,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +99,7 @@ import com.vkurylo.shifttracker.ui.util.ReceivedTag
 import com.vkurylo.shifttracker.ui.util.earningsModeLabel
 import com.vkurylo.shifttracker.ui.util.EarningsModeTag
 import com.vkurylo.shifttracker.ui.util.LocalEarningsDisplay
+import com.vkurylo.shifttracker.domain.calc.MonthForecast
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.Amounts
@@ -110,6 +112,7 @@ import com.vkurylo.shifttracker.ui.components.EmptyState
 import com.vkurylo.shifttracker.ui.components.JobColorDot
 import com.vkurylo.shifttracker.ui.components.MorphShape
 import com.vkurylo.shifttracker.ui.components.RollingAmounts
+import com.vkurylo.shifttracker.ui.components.RollingAmountsLabel
 import com.vkurylo.shifttracker.ui.components.RollingText
 import com.vkurylo.shifttracker.ui.components.SegmentedListDefaults
 import com.vkurylo.shifttracker.ui.components.ShiftCard
@@ -219,6 +222,8 @@ fun CalendarScreen(
                     MonthStrip(
                         summary = state.monthSummary,
                         defaultCurrency = state.defaultCurrency,
+                        forecast = state.forecast,
+                        forecastLine = state.forecastLine,
                         bonuses = monthAllBonuses,
                         onBonusesClick = { showMonthBonuses = true },
                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
@@ -623,6 +628,9 @@ internal const val MONTH_TILE_EARNINGS = "month-tile-earnings"
 
 /** The amount inside the earnings tile. */
 internal const val MONTH_TILE_AMOUNT = "month-tile-amount"
+
+/** The earnings tile's "Forecast: X" / "Planned: X" line (kept, empty, in a past month). */
+internal const val MONTH_TILE_FORECAST = "month-tile-forecast"
 internal const val MONTH_TILE_HOURS = "month-tile-hours"
 internal const val MONTH_TILE_SHIFTS = "month-tile-shifts"
 
@@ -641,6 +649,12 @@ internal fun MonthStrip(
     bonuses: List<BonusWithJob> = emptyList(),
     /** Tapping the earnings tile (its bonus line) opens the month's bonuses. */
     onBonusesClick: (() -> Unit)? = null,
+    /**
+     * The month split by time: the tile then shows what is earned so far, and [forecastLine] under it. Without it
+     * the tile shows [summary]'s total.
+     */
+    forecast: MonthForecast? = null,
+    forecastLine: ForecastLine = ForecastLine.NONE,
 ) {
     val locale = currentLocale()
     val colors = MaterialTheme.colorScheme
@@ -670,9 +684,10 @@ internal fun MonthStrip(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                // One line per currency (several only when jobs are paid in different currencies).
+                // One line per currency (several only when jobs are paid in different currencies). What is earned so
+                // far: a shift counts once it has ended.
                 RollingAmounts(
-                    amounts = summary.totalEarnings,
+                    amounts = forecast?.earned ?: summary.totalEarnings,
                     fallbackCurrency = defaultCurrency,
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = colors.onPrimaryContainer,
@@ -680,6 +695,7 @@ internal fun MonthStrip(
                 )
                 ReceivedTag(summary.receivedPart, color = colors.onPrimaryContainer, horizontalPadding = 4.dp)
             }
+            if (forecast != null) MonthForecastLine(forecast, forecastLine, defaultCurrency, color = colors.onPrimaryContainer)
             MonthBonusesLine(bonuses, color = colors.onPrimaryContainer)
         }
         Tile(
@@ -707,6 +723,23 @@ internal fun MonthStrip(
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = colors.onTertiaryContainer,
             )
+        }
+    }
+}
+
+/**
+ * "Forecast: X" in the month in progress (earned + still planned), "Planned: X" in a month still to come. The line
+ * is there in every month, empty in a past one, so the strip is as tall every month and the grid below never moves.
+ */
+@Composable
+private fun MonthForecastLine(forecast: MonthForecast, line: ForecastLine, defaultCurrency: String, color: Color) {
+    val style = MaterialTheme.typography.labelMedium
+    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Box(Modifier.fillMaxWidth().heightIn(min = lineHeight).testTag(MONTH_TILE_FORECAST), contentAlignment = Alignment.CenterStart) {
+        when (line) {
+            ForecastLine.FORECAST -> RollingAmountsLabel(R.string.forecast_value, forecast.forecast, defaultCurrency, style, color = color)
+            ForecastLine.PLANNED -> RollingAmountsLabel(R.string.planned_value, forecast.planned, defaultCurrency, style, color = color)
+            ForecastLine.NONE -> Unit
         }
     }
 }

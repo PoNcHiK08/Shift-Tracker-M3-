@@ -3,7 +3,7 @@ package com.vkurylo.shifttracker.ui.calendar
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vkurylo.shifttracker.domain.calc.PayReconciler
+import com.vkurylo.shifttracker.domain.calc.MonthForecast
 import com.vkurylo.shifttracker.domain.model.BonusWithJob
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.Job
@@ -17,6 +17,7 @@ import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.domain.repository.PayoutRepository
 import com.vkurylo.shifttracker.domain.repository.PreferencesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRepository
+import com.vkurylo.shifttracker.ui.util.tickingAt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -39,6 +42,10 @@ data class CalendarUiState(
     val monthBonuses: List<BonusWithJob> = emptyList(),
     /** The visible month's totals; a job with received pay for the month counts that instead of its calculated pay. */
     val monthSummary: MonthSummary = MonthSummary.EMPTY,
+    /** The visible month's money split into earned and planned ([monthSummary] is its total); null while loading. */
+    val forecast: MonthForecast? = null,
+    /** The month tile's line under the amount: the forecast, what is planned, or nothing. */
+    val forecastLine: ForecastLine = ForecastLine.NONE,
     val jobs: List<Job> = emptyList(),
     /** Shown for zero totals (no entries): the latest job's currency. */
     val defaultCurrency: String = Currencies.DEFAULT,
@@ -46,6 +53,27 @@ data class CalendarUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val loading: Boolean = true,
 )
+
+/** What the month tile says under what is earned. */
+enum class ForecastLine {
+    /** Nothing: a past month (or nothing in the app for the month). */
+    NONE,
+
+    /** "Forecast: X": the month in progress, with something still to come. */
+    FORECAST,
+
+    /** "Planned: X": a month that hasn't started yet. */
+    PLANNED;
+
+    companion object {
+        fun of(forecast: MonthForecast): ForecastLine = when {
+            forecast.planned.isEmpty -> NONE
+            forecast.month.isAfter(YearMonth.from(forecast.today)) -> PLANNED
+            // Also a past month in the hours its last night shift still runs into the next one.
+            else -> FORECAST
+        }
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -56,6 +84,7 @@ class CalendarViewModel @Inject constructor(
     jobRepository: JobRepository,
     preferencesRepository: PreferencesRepository,
     payoutRepository: PayoutRepository,
+    private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
 
     private val month = MutableStateFlow(YearMonth.now())
@@ -89,7 +118,6 @@ class CalendarViewModel @Inject constructor(
         preferencesRepository.preferences.map { it.earningsMode },
     ) { window, jobs, selected, mode ->
         val m = window.month
-        val monthShifts = window.shifts.filter { YearMonth.from(it.shift.date) == m }
         val monthBonuses = window.bonuses.filter { YearMonth.from(it.bonus.date) == m }
         CalendarUiState(
             month = m,
@@ -97,13 +125,23 @@ class CalendarViewModel @Inject constructor(
             // Bonuses for a whole month have no day: not in the grid or the day panel, only in the month's totals.
             bonusesByDate = window.bonuses.onDays().groupBy { it.bonus.date },
             monthBonuses = monthBonuses.forWholeMonths(),
-            monthSummary = PayReconciler.actualSummary(monthShifts, monthBonuses, jobs, listOf(m), mode, window.payouts),
             jobs = jobs,
             defaultCurrency = Currencies.defaultFor(jobs),
             selectedDate = selected,
             loading = false,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
+        ) to { now: Instant -> MonthForecast.of(m, window.shifts, window.bonuses, jobs, mode, window.payouts, now) }
+    }
+        // The month's money is worked out at the current moment, and again when a shift ends or a new day starts.
+        .flatMapLatest { (state, forecastAt) ->
+            tickingAt(clock, MonthForecast::nextChangeAt, forecastAt).map { forecast ->
+                state.copy(
+                    monthSummary = forecast.total,
+                    forecast = forecast,
+                    forecastLine = ForecastLine.of(forecast),
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
 
     /** Called when the pager settles on a month; keeps the selected day inside it. */
     fun showMonth(value: YearMonth) {

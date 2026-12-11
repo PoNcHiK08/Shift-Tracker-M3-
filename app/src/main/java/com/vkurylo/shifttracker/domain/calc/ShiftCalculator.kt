@@ -13,6 +13,7 @@ import com.vkurylo.shifttracker.domain.model.MonthSummary
 import com.vkurylo.shifttracker.domain.model.ShiftPay
 import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.domain.model.TimedRate
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -107,6 +108,13 @@ object ShiftCalculator {
         val earnings = (numerator + denominator / 2) / denominator
         return ShiftPay(duration, paid, secondMinutes, earnings)
     }
+
+    /**
+     * The moment a shift starting on [date] ends, on [zone]'s clocks: the next day when it crosses midnight, and
+     * after the real time between start and end on the nights the clocks change (the same span [pay] counts).
+     */
+    fun endsAt(date: LocalDate, start: LocalTime, end: LocalTime, zone: ZoneId = ZoneId.systemDefault()): Instant =
+        Instant.ofEpochSecond(span(date, start, end, zone).second * 60)
 
     /** Clock-face pay (no clock change): for checks and comparisons that must not depend on the phone's zone. */
     fun pay(start: LocalTime, end: LocalTime, unpaidBreakMinutes: Int, baseRateGrosze: Long, secondRate: TimedRate?): ShiftPay =

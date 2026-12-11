@@ -91,6 +91,13 @@
     <string name="bonus_hint">Бонус додається до заробітку за день, але не впливає на години й середню ставку.</string>
     <string name="bonus_for_job">Бонус · %1$s</string>
     <string name="including_bonuses">у т.ч. бонуси %1$s</string>
+    <!-- Earned so far, still planned, and the forecast (the two together) for a month in progress or still to come. -->
+    <string name="forecast_value">Прогноз: %1$s</string>
+    <string name="planned_value">Заплановано: %1$s</string>
+    <string name="planned">Заплановано</string>
+    <string name="forecast">Прогноз</string>
+    <string name="job_earned_planned">зароблено %1$s · заплановано %2$s</string>
+    <string name="forecast_info">Прогноз — це зароблене плюс заплановане, лише з того, що є в додатку: внесені чи імпортовані зміни, бонуси, оклад і отримані виплати. Нічого не домальовується.\n\nЗміна стає заробленою, коли закінчиться (та, що йде зараз, ще запланована), бонус за день — у свій день, оклад і бонус за весь місяць — коли місяць мине. Якщо для роботи внесено отриману виплату за цей місяць, рахується вона.\n\nЗ часом прогноз не змінюється, змінюється лише розподіл.</string>
     <string name="bonuses_value">бонуси %1$s</string>
 
     <!-- Crash report -->
@@ -323,6 +330,12 @@
         <item quantity="few">Ставку оновлено на %1$d змінах</item>
         <item quantity="many">Ставку оновлено на %1$d змінах</item>
         <item quantity="other">Ставку оновлено на %1$d зміни</item>
+    </plurals>
+    <plurals name="planned_shifts">
+        <item quantity="one">ще %1$d зміна</item>
+        <item quantity="few">ще %1$d зміни</item>
+        <item quantity="many">ще %1$d змін</item>
+        <item quantity="other">ще %1$d зміни</item>
     </plurals>
     <plurals name="shift_count">
         <item quantity="one">%1$d зміна</item>
