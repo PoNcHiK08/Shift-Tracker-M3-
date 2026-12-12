@@ -1,0 +1,89 @@
+name: Release
+
+# Releases a version of the app: Actions -> Release -> Run workflow -> version (e.g. 1.0.0) -> Run workflow.
+# The version is required, so a release can't quietly turn into a normal build. This run starts a release build of
+# the default branch's newest commit in "Build APK" (a run named "Release <version> (release run <this run's id>)")
+# and follows it. The build is done there, not here, so that it gets that workflow's next versionCode like every
+# build: a run of this workflow has its own run number, far below Build APK's. The build checks everything (version
+# = versionName, the notes, your key, the Firebase config, lint, tests, check-apk-cloud-sync.sh) and only then
+# creates the tag v<version> and the release "Shift Tracker <version>" (build-apk.yml, "Is this a release?").
+# This run ends as the build does: green with the release's link, or red with the build's errors.
+# Cancelling this run doesn't stop a build it has started.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.0.0 (versionName in app/build.gradle.kts)'
+        required: true
+        type: string
+
+run-name: Release ${{ inputs.version }}
+
+permissions:
+  actions: read     # find and follow the build
+  checks: read      # the build's error messages
+  contents: write   # start the build (a repository dispatch)
+
+# One release at a time: a second one waits for the first to end.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Build and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          read -r version <<< "$VERSION_INPUT" || true # without the spaces a phone keyboard may add
+          version=${version#[vV]}
+          [ -n "$version" ] || { echo "::error::Enter the version to release, e.g. 1.0.0."; exit 1; }
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::\"$VERSION_INPUT\" isn't a version like 1.0.0."; exit 1; }
+          [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ] \
+            || { echo "::error::Run Release from $DEFAULT_BRANCH (\"Use workflow from\"): a release is built from its newest commit."; exit 1; }
+
+          jq -n --arg version "$version" --arg run "$GITHUB_RUN_ID" \
+              '{event_type: "release", client_payload: {version: $version, release_run: $run}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/dispatches" --input - --silent \
+            || { echo "::error::Couldn't start the release build in Build APK."; exit 1; }
+          echo "Started the release build of $version in Build APK; looking for it."
+
+          name="Release $version (release run $GITHUB_RUN_ID)"
+          run=
+          for _ in $(seq 30); do
+            sleep 10
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-apk.yml/runs?event=repository_dispatch&per_page=20" \
+              --jq ".workflow_runs[] | select(.display_title == \"$name\") | .id" | head -1) || true
+            [ -n "$run" ] && break
+          done
+          [ -n "$run" ] || { echo "::error::The release build didn't show up in Build APK within 5 minutes: look for \"$name\" there."; exit 1; }
+          url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+          echo "Release build: $url"
+          echo "Release build of $version: $url" >> "$GITHUB_STEP_SUMMARY"
+
+          state=
+          until [[ "$state" == completed* ]]; do
+            sleep 30
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.status) \(.conclusion // "")"') || state=
+          done
+          conclusion=${state#completed }
+          if [ "$conclusion" != success ]; then
+            # The build's own errors, here too: no need to open it to see what stopped it.
+            for job in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[].id' || true); do
+              gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" \
+                  --jq '.[] | select(.annotation_level == "failure") | .message' 2> /dev/null \
+                | while IFS= read -r line; do echo "::error::$line"; done
+            done
+            echo "::error::The release build of $version ended \"$conclusion\": nothing new is published. $url"
+            exit 1
+          fi
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --jq .html_url) \
+            || { echo "::error::The release build passed, but there is no release v$version. $url"; exit 1; }
+          echo "Released: $release"
+          echo "Released: $release" >> "$GITHUB_STEP_SUMMARY"

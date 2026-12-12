@@ -33,9 +33,10 @@ The artifact is kept for 30 days. The `latest-build` GitHub release holds only t
 up with every run, on any branch, so each new run's AAB has a higher versionCode than every earlier one, which is
 what Play requires. Two things to know:
 - Play refuses a versionCode it already has. A **re-run** keeps its run number, so after uploading, use a **new** run
-  for the next upload (push a commit, or *Run workflow* on the Build APK page with **version** left empty).
+  for the next upload (push a commit, or *Run workflow* on the Build APK page).
 - **Renaming `.github/workflows/build-apk.yml`** restarts the run number at 1. If you ever do, raise the `+ 100` in
-  that file above the last versionCode you uploaded.
+  that file above the last versionCode you uploaded. (That's also why the Release workflow below doesn't build
+  itself: it has a run number of its own, far lower, and has Build APK do the build.)
 
 **Locally (only if you must).** Without `VERSION_CODE` a local build has versionCode 1, which Play refuses after
 your first upload, so pass one higher than the last upload:
@@ -56,27 +57,30 @@ the GitHub release **Shift Tracker &lt;versionName&gt;**.
 1. Write the release notes in `docs/release-notes/<versionName>/uk.txt`, `en.txt` and `pl.txt`, each at most 500
    characters (Play's limit), and set `versionName` in the same pull request. Merge it.
 2. Start the release, either way:
-   - **From the browser or phone:** GitHub → **Actions** → **Build APK** (left, under *All workflows*) →
+   - **From the browser or phone:** GitHub → **Actions** → **Release** (left, under *All workflows*) →
      **Run workflow** (right, above the list of runs) → *Use workflow from*: the default branch
-     (`claude/link-review-1f6y6c`) → **version**: `1.0.0` → the green **Run workflow**. The run creates the tag
-     `v1.0.0` itself, on the commit it built, and only at the very end, once everything below has passed.
+     (`claude/link-review-1f6y6c`, already chosen) → **version** (required): `1.0.0` → the green **Run workflow**.
+     The Release run starts a release build of the default branch's newest commit in **Build APK** (a run named
+     *Release 1.0.0 (release run …)*, with Build APK's next versionCode like every build) and follows it: it ends
+     green with the release's link, or red with the build's errors. The build creates the tag `v1.0.0` itself, on
+     the commit it built, and only at the very end, once everything below has passed.
    - **With git:** tag the merged commit and push the tag:
      ```bash
      git tag v1.0.0 <commit> && git push origin v1.0.0
      ```
 3. **Build APK** then works as a release. On top of a normal run it:
    - stops before building if the version isn't `versionName`, a notes file is missing or too long, or a release of
-     that version (with Run workflow, also its tag) already exists: nothing is ever overwritten;
+     that version (with the Release workflow, also its tag) already exists: nothing is ever overwritten;
    - stops if the `SIGNING_*` secrets or `GOOGLE_SERVICES_JSON` aren't set (a release is never signed with the dev
      key), or if `lintRelease`, the unit tests or `check-apk-cloud-sync.sh` fail. Nothing is published then, and with
-     Run workflow no tag is created either, so you can fix it and run again;
+     the Release workflow no tag is created either, so you can fix it and run Release again;
    - publishes the release with `ShiftTracker-<versionName>.apk` and `ShiftTracker-<versionName>-<versionCode>.aab`,
      the notes in three languages, the versionCode and the certificate's SHA-1 and SHA-256. It doesn't touch
      `latest-build`.
 4. Upload that AAB to the Play track and paste each language's notes into the release.
 
-For the next version, raise `versionName` (e.g. 1.0.1) and add its notes: a version is released once. Leave
-**version** empty in Run workflow for a normal build (as before).
+For the next version, raise `versionName` (e.g. 1.0.1) and add its notes: a version is released once. *Run
+workflow* on the **Build APK** page is a normal build, as before: it never releases.
 
 ## Checklist (by hand, in this order)
 
@@ -206,7 +210,7 @@ testers in for the whole 14 days.
 
 ## Updating later
 
-- New version: raise `versionName`, add its notes and push the tag (see "Releasing a version"), then upload the
+- New version: raise `versionName`, add its notes and run **Release** (see "Releasing a version"), then upload the
   release's AAB to the track (versionCode is higher by itself).
 - New rules (`firestore.rules` changed): publish them **before** the release that needs them reaches phones.
 - Policy changes: edit `web/public/privacy.html` (all three languages and the "Last updated" date), deploy hosting.
