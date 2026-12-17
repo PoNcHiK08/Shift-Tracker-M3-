@@ -54,7 +54,11 @@ data class CalendarImportPlan(
  *   brings that job's current rates; the break is kept, cut down if it no longer fits), a deleted event deletes it.
  *   Its note, rates and break are otherwise the user's.
  * - A shift entered by hand (or from a .ics file) is never changed, except that one with the same day, start and
- *   end as an event that has no shift yet is linked to it instead of getting a duplicate.
+ *   end as an event that has no shift yet is linked to it instead of getting a duplicate. So is a shift from a
+ *   calendar chosen before (also one changed by hand there): after switching calendars, the new one's events take
+ *   over the shifts at their times.
+ *   (Phones of one account with import on should choose the same calendar: two calendars would take such shifts
+ *   from each other.)
  * - A detached shift (changed or deleted by hand) keeps its event from ever being imported again.
  * - Two linked shifts for one event (two phones imported it before syncing) become one, chosen the same way on
  *   every phone; the others are removed.
@@ -103,7 +107,10 @@ object CalendarImportPlanner {
         val byKey = stored
             .mapNotNull { s -> CalendarLink.parse(s.shift.externalUid)?.takeIf { it.calendarKey == calendarKey }?.let { it to s } }
             .groupBy({ it.first.eventKey }, { LinkedShift(it.second, it.first.detached) })
-        val byHand = stored.filter { !it.deleted && CalendarLink.parse(it.shift.externalUid) == null }
+        // Shifts not tied to this calendar: entered by hand, from a .ics file, or from a calendar picked before. One with
+        // the same day and times as an event is linked to it instead of doubled, so switching to another calendar
+        // (e.g. from the main one to "Shifts", with the events moved or copied there) keeps the shifts there are.
+        val byHand = stored.filter { !it.deleted && CalendarLink.parse(it.shift.externalUid)?.calendarKey != calendarKey }
         val usedByHand = HashSet<Long>()
 
         val added = mutableListOf<Shift>()

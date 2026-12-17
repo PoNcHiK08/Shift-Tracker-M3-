@@ -297,6 +297,46 @@ class CalendarImportPlannerTest {
     }
 
     @Test
+    fun `switching to another calendar takes over its shifts at the same times instead of doubling them`() {
+        val store = Store()
+        // Imported from the main calendar; one got a note in the app, which detached it there.
+        store.import(event("m1", today, "16:00", "01:30", "BK"), event("m2", today.plusDays(1), "08:00", "16:00", "BK"), calendar = "main")
+        val first = store.live().first { it.date == today }
+        store.edit(first.id) { it.copy(note = "zamiana", externalUid = CalendarLink.detach(it.externalUid)) }
+
+        // The same shifts in "Shifts" (moved or copied there, new event ids), and one new.
+        val plan = store.import(
+            event("s1", today, "16:00", "01:30", "BK"),
+            event("s2", today.plusDays(1), "08:00", "16:00", "BK"),
+            event("s3", today.plusDays(2), "12:00", "20:00", "BK"),
+        )
+
+        assertEquals(2, plan.linked.size)
+        assertEquals(1, plan.added.size)
+        assertTrue(plan.removed.isEmpty())
+        val live = store.live().sortedBy { it.date }
+        assertEquals(3, live.size)
+        assertEquals(listOf("gcal:$cal:s1", "gcal:$cal:s2", "gcal:$cal:s3"), live.map { it.externalUid })
+        assertEquals("zamiana", live.first().note)
+        // From now on they follow the new calendar; the old one no longer moves or removes anything.
+        assertTrue(store.import(event("s1", today, "16:00", "01:30", "BK"), event("s2", today.plusDays(1), "08:00", "16:00", "BK"), event("s3", today.plusDays(2), "12:00", "20:00", "BK")).isEmpty)
+        assertEquals(LocalTime.of(17, 0), store.import(event("s1", today, "17:00", "01:30", "BK"), event("s2", today.plusDays(1), "08:00", "16:00", "BK"), event("s3", today.plusDays(2), "12:00", "20:00", "BK")).changed.single().start)
+    }
+
+    @Test
+    fun `after switching, the old calendar's shifts without an event in the new one stay as they are`() {
+        val store = Store()
+        store.import(event("m1", today, "16:00", "23:00", "BK"), calendar = "main")
+
+        val plan = store.import(event("s1", today, "17:00", "23:00", "BK"))
+
+        // Different times: a new shift; the old one is neither moved nor removed.
+        assertEquals(1, plan.added.size)
+        assertTrue(plan.linked.isEmpty() && plan.removed.isEmpty())
+        assertEquals(setOf("gcal:main:m1", "gcal:$cal:s1"), store.live().map { it.externalUid }.toSet())
+    }
+
+    @Test
     fun `two phones importing the same event make one record`() {
         val a = Store()
         val b = Store()
