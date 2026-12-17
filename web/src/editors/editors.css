@@ -46,6 +46,9 @@ dialog.editor::backdrop { background: rgb(0 0 0 / 0.32); }
 .field-row { display: flex; gap: 12px; }
 .field-row .field { flex: 1; }
 .field-support { color: var(--md-sys-color-on-surface-variant); font-size: 12px; line-height: 16px; }
+/* Above a shift imported from the phone's calendar: changing it here detaches it (as in the app). */
+.calendar-linked { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; color: var(--md-sys-color-on-surface-variant); }
+.calendar-linked svg { flex: none; }
 .input-row {
   display: flex;
   align-items: center;

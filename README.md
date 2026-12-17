@@ -115,6 +115,20 @@ otherwise English.
   segmented list — items 2 dp apart, large outer and small inner corners; pressing an item rounds its corners.
   Single choices (week/month/year, unpaid break presets, theme, language) are M3 Expressive connected button groups;
   picking a job (shift/bonus editors, schedule import) uses toggle buttons that morph from a squircle into a pill.
+- **Import from calendar** (optional, Settings → Calendar) — shifts follow one calendar on the phone (e.g. a Google
+  calendar "Shifts" that syncs to it), read through Android's `CalendarContract` with `READ_CALENDAR`, asked for only
+  when the switch is turned on. One way only: the app never writes to the calendar. An event becomes a shift of the
+  job whose name (or one of its extra names, e.g. "BK" for Burger King) is a whole word in the event's title, else of
+  the default job; an overnight event (16:00–01:30) is one shift on its first day; all-day events and ones longer than
+  a day are skipped. Each imported shift keeps its event's link (`externalUid` = `gcal:<calendar>:<event>`, from
+  Google's own event id, so every phone and the web agree) and a sync id derived from it: importing again adds no
+  copy, a new time updates the shift (its break, note and rates stay), a deleted event removes it. A shift entered by
+  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Editing
+  or deleting an imported shift (in the app or on the web) detaches it (`gcal-off:`): the calendar no longer moves or
+  removes it. When it imports: at app start and coming back to it (at most once a minute), pull-to-refresh on
+  Calendar and Summary, a WorkManager job with a content-URI trigger on the calendar's events (re-queued after each
+  run), and every 15 minutes as a fallback; events from 30 days ago to 60 days ahead. An import that finds nothing new
+  writes nothing (sync's daily write budget). Turning it off keeps the imported shifts.
 - **Schedule import** — pick an `.ics` file, choose the job, preview the events (duplicates are detected and unchecked), confirm.
   An imported shift's id comes from its calendar event (UID + date + start, or the time slot when there is no UID), so
   two phones importing the same file get the same shifts, and importing an event again never adds a copy: ticking a

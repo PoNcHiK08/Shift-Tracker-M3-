@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -49,6 +50,7 @@ import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
 import com.vkurylo.shifttracker.ui.components.SnackbarController
 import com.vkurylo.shifttracker.ui.importics.ImportIcsScreen
 import com.vkurylo.shifttracker.ui.jobs.JobsScreen
+import com.vkurylo.shifttracker.ui.settings.CalendarImportSettings
 import com.vkurylo.shifttracker.ui.settings.SettingsScreen
 import com.vkurylo.shifttracker.ui.shift.EditShiftScreen
 import com.vkurylo.shifttracker.ui.summary.SummaryScreen
@@ -340,6 +342,7 @@ private fun HomeScreen(rootNav: NavHostController, transitions: M3Transitions, c
                     SettingsScreen(
                         onManageJobs = { rootNav.navigate(JobsRoute) },
                         onImportIcs = { uri -> rootNav.navigate(ImportIcsRoute(uri.toString())) },
+                        calendarImport = { CalendarImportSettings(hiltViewModel()) },
                     )
                 }
             }

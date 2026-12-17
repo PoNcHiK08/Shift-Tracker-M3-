@@ -84,6 +84,12 @@ data class ShiftWithJobRow(
     @Embedded(prefix = "j_") val job: JobEntity,
 )
 
+/** A shift and whether its job is deleted (then the shift counts as deleted too). */
+data class ShiftWithJobDeleted(
+    @Embedded val shift: ShiftEntity,
+    @ColumnInfo(name = "job_deleted") val jobDeleted: Boolean,
+)
+
 internal fun minuteToTime(minute: Int): LocalTime = LocalTime.of(minute / 60 % 24, minute % 60)
 internal fun LocalTime.toMinute(): Int = hour * 60 + minute
 

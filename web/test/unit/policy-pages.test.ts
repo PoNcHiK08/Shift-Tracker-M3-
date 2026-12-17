@@ -58,6 +58,14 @@ describe('privacy policy', () => {
     }
   });
 
+  test('explains calendar import: asked for only when turned on, read-only, what is read and kept', () => {
+    for (const fact of ['Import from calendar', 'READ_CALENDAR', 'only when you turn this switch on', '30 days ago to 60 days ahead', 'is not stored', 'never writes anything to your calendar', "event's identifier"]) {
+      expect(en, fact).toContain(fact);
+    }
+    expect(section(html, 'uk')).toContain('READ_CALENDAR');
+    expect(section(html, 'pl')).toContain('READ_CALENDAR');
+  });
+
   test('explains export and deletion, and links the deletion page', () => {
     for (const fact of ['Export data', 'Delete my cloud data', 'Delete account']) expect(en, fact).toContain(fact);
     for (const lang of LANGUAGES) expect(sectionHtml(html, lang), lang).toMatch(new RegExp(`href="/delete-account\\?lang=${lang}"`));

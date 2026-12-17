@@ -123,7 +123,8 @@
       "received_pay_sheet_title": "Отримана зарплата · %1$s",
       "text_length": "%1$s / %2$s символів",
       "text_too_long": "%1$s / %2$s символів — забагато. Скороти, щоб зберегти.",
-      "pay_type": "Оплата"
+      "pay_type": "Оплата",
+      "calendar_import_linked_hint": "Ця зміна з календаря. Якщо змінити її тут, календар більше не оновлюватиме й не видалятиме її."
     },
     "plurals": {
       "shift_count": {
@@ -264,7 +265,8 @@
       "received_pay_sheet_title": "Received pay · %1$s",
       "text_length": "%1$s / %2$s characters",
       "text_too_long": "%1$s / %2$s characters: too long. Shorten it to save.",
-      "pay_type": "Pay"
+      "pay_type": "Pay",
+      "calendar_import_linked_hint": "This shift comes from the calendar. If you change it here, the calendar will no longer update or remove it."
     },
     "plurals": {
       "shift_count": {

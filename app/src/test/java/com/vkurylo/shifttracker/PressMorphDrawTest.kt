@@ -1,14 +1,18 @@
 package com.vkurylo.shifttracker
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vkurylo.shifttracker.domain.model.Bonus
@@ -78,6 +82,17 @@ class PressMorphDrawTest {
         drawEveryFrame(800)
     }
 
+    /** Scrolls the list to [matcher], then up by a third of the screen, with the clock running (a scroll waits for its layout). */
+    private fun scrollTo(matcher: SemanticsMatcher) {
+        composeRule.mainClock.autoAdvance = true
+        val list = composeRule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(matcher)
+        val third = composeRule.onRoot().fetchSemanticsNode().size.height / 3f
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, third) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+    }
+
     private fun clickAndDraw(matcher: SemanticsMatcher) {
         composeRule.onNode(matcher).performClick()
         drawEveryFrame(800)
@@ -112,6 +127,9 @@ class PressMorphDrawTest {
         // Settings: a segmented row and the theme button group.
         clickAndDraw(hasText(str(R.string.nav_settings)) and hasClickAction())
         pressAndCancel(hasText(str(R.string.jobs_and_rates)) and hasClickAction())
+        // The theme group is below the fold (the Calendar section is above it): scrolled to, then a third of the
+        // screen further, so it is clear of the floating navigation bar (a tap under the bar would hit the bar).
+        scrollTo(hasText(str(R.string.theme_dark)))
         clickAndDraw(hasText(str(R.string.theme_light)) and hasClickAction())
         clickAndDraw(hasText(str(R.string.theme_dark)) and hasClickAction())
 

@@ -70,6 +70,7 @@ import com.vkurylo.shifttracker.ui.components.EmptyState
 import com.vkurylo.shifttracker.ui.components.JobAvatar
 import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
 import com.vkurylo.shifttracker.ui.components.PeriodSwitcher
+import com.vkurylo.shifttracker.ui.components.PullRefreshBox
 import com.vkurylo.shifttracker.ui.components.RollingAmounts
 import com.vkurylo.shifttracker.ui.components.RollingText
 import com.vkurylo.shifttracker.ui.components.SectionHeader
@@ -126,8 +127,9 @@ fun SummaryScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val range = state.range
 
+    // The top app bar follows the list (its nestedScroll is on the list, inside pull-to-refresh), so scrolling
+    // back to the top moves the bar first and only a pull beyond that refreshes.
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.summary_title)) },
@@ -142,146 +144,148 @@ fun SummaryScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            // The last item scrolls clear of the floating navigation bar.
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + LocalHomeBarClearance.current + 24.dp),
-        ) {
-            item(key = "period") {
-                PeriodSelector(
-                    selected = range.period,
-                    onSelect = viewModel::setPeriod,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            item(key = "switcher") {
-                PeriodSwitcher(
-                    period = range,
-                    label = { periodLabel(it) },
-                    onPrevious = viewModel::previous,
-                    onNext = viewModel::next,
-                    // Paging slides the label in the direction of travel; switching week/month/year fades.
-                    direction = { from, to -> if (from.period != to.period) 0 else to.from.compareTo(from.from) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            item(key = "hero") {
-                // One card that stays put: switching week/month/year or paging rolls its numbers.
-                TotalsCard(range.period, state.summary, state.defaultCurrency, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), state.forecast)
-            }
-            // A month with received pay but no entries still has something to show.
-            if (!state.loading && state.summary.isEmpty && state.receivedPay.isEmpty() && state.receivedPayYear.isEmpty()) {
-                item(key = "empty") {
-                    EmptyState(
-                        icon = Icons.Filled.QueryStats,
-                        title = stringResource(R.string.summary_empty_title),
-                        message = stringResource(R.string.summary_empty_message),
+        PullRefreshBox(indicatorTop = padding.calculateTopPadding(), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+                // The last item scrolls clear of the floating navigation bar.
+                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + LocalHomeBarClearance.current + 24.dp),
+            ) {
+                item(key = "period") {
+                    PeriodSelector(
+                        selected = range.period,
+                        onSelect = viewModel::setPeriod,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-            } else {
-                if (state.summary.perJob.isNotEmpty()) {
-                    item(key = "by-job-header") { SectionHeader(stringResource(R.string.by_job)) }
-                    val jobs = state.summary.perJob
-                    val forecasts = state.forecast?.perJob.orEmpty().associateBy { it.job.id }
-                    itemsIndexed(jobs, key = { _, it -> "job-${it.job.id}" }) { index, jobSummary ->
-                        JobSummaryItem(
-                            summary = jobSummary,
-                            totalEarnings = state.summary.totalEarnings[jobSummary.currency],
-                            forecast = forecasts[jobSummary.job.id],
-                            index = index,
-                            count = jobs.size,
-                            modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
+                item(key = "switcher") {
+                    PeriodSwitcher(
+                        period = range,
+                        label = { periodLabel(it) },
+                        onPrevious = viewModel::previous,
+                        onNext = viewModel::next,
+                        // Paging slides the label in the direction of travel; switching week/month/year fades.
+                        direction = { from, to -> if (from.period != to.period) 0 else to.from.compareTo(from.from) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                item(key = "hero") {
+                    // One card that stays put: switching week/month/year or paging rolls its numbers.
+                    TotalsCard(range.period, state.summary, state.defaultCurrency, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), state.forecast)
+                }
+                // A month with received pay but no entries still has something to show.
+                if (!state.loading && state.summary.isEmpty && state.receivedPay.isEmpty() && state.receivedPayYear.isEmpty()) {
+                    item(key = "empty") {
+                        EmptyState(
+                            icon = Icons.Filled.QueryStats,
+                            title = stringResource(R.string.summary_empty_title),
+                            message = stringResource(R.string.summary_empty_message),
                         )
                     }
-                }
-                if (range.period == SummaryPeriod.MONTH) {
-                    // Bonuses for the whole month have no day: this is where they are seen, edited and deleted.
-                    item(key = "month-bonuses-header") { SectionHeader(stringResource(R.string.month_bonuses_title)) }
-                    val monthBonuses = state.monthBonuses
-                    if (monthBonuses.isEmpty()) {
-                        item(key = "month-bonuses-none") {
-                            Text(
-                                stringResource(R.string.month_bonuses_none),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                            )
-                        }
-                    } else {
-                        itemsIndexed(monthBonuses, key = { _, it -> "month-bonus-${it.bonus.id}" }) { index, item ->
-                            BonusCard(
-                                item = item,
-                                onClick = { onEditBonus(item.bonus.id) },
+                } else {
+                    if (state.summary.perJob.isNotEmpty()) {
+                        item(key = "by-job-header") { SectionHeader(stringResource(R.string.by_job)) }
+                        val jobs = state.summary.perJob
+                        val forecasts = state.forecast?.perJob.orEmpty().associateBy { it.job.id }
+                        itemsIndexed(jobs, key = { _, it -> "job-${it.job.id}" }) { index, jobSummary ->
+                            JobSummaryItem(
+                                summary = jobSummary,
+                                totalEarnings = state.summary.totalEarnings[jobSummary.currency],
+                                forecast = forecasts[jobSummary.job.id],
                                 index = index,
-                                count = monthBonuses.size,
+                                count = jobs.size,
                                 modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
                             )
                         }
                     }
-                    item(key = "month-bonuses-add") {
-                        FilledTonalButton(
-                            onClick = { onAddMonthBonus(YearMonth.from(range.from)) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(SUMMARY_ADD_MONTH_BONUS_TAG),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.add_month_bonus))
+                    if (range.period == SummaryPeriod.MONTH) {
+                        // Bonuses for the whole month have no day: this is where they are seen, edited and deleted.
+                        item(key = "month-bonuses-header") { SectionHeader(stringResource(R.string.month_bonuses_title)) }
+                        val monthBonuses = state.monthBonuses
+                        if (monthBonuses.isEmpty()) {
+                            item(key = "month-bonuses-none") {
+                                Text(
+                                    stringResource(R.string.month_bonuses_none),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                                )
+                            }
+                        } else {
+                            itemsIndexed(monthBonuses, key = { _, it -> "month-bonus-${it.bonus.id}" }) { index, item ->
+                                BonusCard(
+                                    item = item,
+                                    onClick = { onEditBonus(item.bonus.id) },
+                                    index = index,
+                                    count = monthBonuses.size,
+                                    modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
+                                )
+                            }
+                        }
+                        item(key = "month-bonuses-add") {
+                            FilledTonalButton(
+                                onClick = { onAddMonthBonus(YearMonth.from(range.from)) },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(SUMMARY_ADD_MONTH_BONUS_TAG),
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.add_month_bonus))
+                            }
                         }
                     }
-                }
-                if (state.receivedPay.isNotEmpty()) {
-                    // The salary that actually arrived, next to what the app calculates (net): the comparison of the two figures
-                    // (the totals above already count what arrived).
-                    // What the comparison means: behind the ⓘ.
-                    item(key = "received-pay-header") {
-                        SectionHeader(stringResource(R.string.received_pay_title), info = stringResource(R.string.received_pay_caption))
+                    if (state.receivedPay.isNotEmpty()) {
+                        // The salary that actually arrived, next to what the app calculates (net): the comparison of the two figures
+                        // (the totals above already count what arrived).
+                        // What the comparison means: behind the ⓘ.
+                        item(key = "received-pay-header") {
+                            SectionHeader(stringResource(R.string.received_pay_title), info = stringResource(R.string.received_pay_caption))
+                        }
+                        val rows = state.receivedPay
+                        itemsIndexed(rows, key = { _, it -> "received-${it.job.id}" }) { index, row ->
+                            ReceivedPayItem(
+                                row = row,
+                                index = index,
+                                count = rows.size,
+                                onClick = {
+                                    sheetJobId = row.job.id
+                                    sheetMonthKey = Payout.keyOf(row.month)
+                                },
+                                modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
+                            )
+                        }
                     }
-                    val rows = state.receivedPay
-                    itemsIndexed(rows, key = { _, it -> "received-${it.job.id}" }) { index, row ->
-                        ReceivedPayItem(
-                            row = row,
-                            index = index,
-                            count = rows.size,
-                            onClick = {
-                                sheetJobId = row.job.id
-                                sheetMonthKey = Payout.keyOf(row.month)
-                            },
-                            modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
-                        )
+                    if (state.receivedPayYear.isNotEmpty()) {
+                        item(key = "received-pay-year-header") {
+                            SectionHeader(stringResource(R.string.received_pay_title), info = stringResource(R.string.received_pay_year_caption))
+                        }
+                        val lines = state.receivedPayYear
+                        itemsIndexed(lines, key = { _, it -> "received-year-${it.job.id}" }) { index, line ->
+                            ReceivedPayYearItem(line, index, lines.size, Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding))
+                        }
                     }
-                }
-                if (state.receivedPayYear.isNotEmpty()) {
-                    item(key = "received-pay-year-header") {
-                        SectionHeader(stringResource(R.string.received_pay_title), info = stringResource(R.string.received_pay_year_caption))
-                    }
-                    val lines = state.receivedPayYear
-                    itemsIndexed(lines, key = { _, it -> "received-year-${it.job.id}" }) { index, line ->
-                        ReceivedPayYearItem(line, index, lines.size, Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding))
-                    }
-                }
-                if (state.breakdown.isNotEmpty()) {
-                    item(key = "breakdown-header") {
-                        SectionHeader(stringResource(if (range.period == SummaryPeriod.WEEK) R.string.by_day else R.string.by_month))
-                    }
-                    val entries = state.breakdown
-                    // Bars compare earnings; amounts in different currencies can't share one scale, so
-                    // with several currencies in the period the bars compare hours instead.
-                    val currencies = entries.flatMap { it.earnings.currencies }.toSet()
-                    val barOf: (BreakdownEntry) -> Long =
-                        if (currencies.size <= 1) { e -> e.earnings.byCurrency.values.sum() } else { e -> e.paidMinutes }
-                    val max = entries.maxOf(barOf).coerceAtLeast(1)
-                    // Keyed by position: paging keeps the rows in place (only values and bars change),
-                    // so old and new rows never fade over each other.
-                    itemsIndexed(entries, key = { index, _ -> "breakdown-$index" }) { index, entry ->
-                        BreakdownItem(
-                            period = range.period,
-                            entry = entry,
-                            bar = barOf(entry),
-                            max = max,
-                            index = index,
-                            count = entries.size,
-                            modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
-                        )
+                    if (state.breakdown.isNotEmpty()) {
+                        item(key = "breakdown-header") {
+                            SectionHeader(stringResource(if (range.period == SummaryPeriod.WEEK) R.string.by_day else R.string.by_month))
+                        }
+                        val entries = state.breakdown
+                        // Bars compare earnings; amounts in different currencies can't share one scale, so
+                        // with several currencies in the period the bars compare hours instead.
+                        val currencies = entries.flatMap { it.earnings.currencies }.toSet()
+                        val barOf: (BreakdownEntry) -> Long =
+                            if (currencies.size <= 1) { e -> e.earnings.byCurrency.values.sum() } else { e -> e.paidMinutes }
+                        val max = entries.maxOf(barOf).coerceAtLeast(1)
+                        // Keyed by position: paging keeps the rows in place (only values and bars change),
+                        // so old and new rows never fade over each other.
+                        itemsIndexed(entries, key = { index, _ -> "breakdown-$index" }) { index, entry ->
+                            BreakdownItem(
+                                period = range.period,
+                                entry = entry,
+                                bar = barOf(entry),
+                                max = max,
+                                index = index,
+                                count = entries.size,
+                                modifier = Modifier.animateItem().padding(SegmentedListDefaults.ItemPadding),
+                            )
+                        }
                     }
                 }
             }

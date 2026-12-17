@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WorkOutline
@@ -175,6 +176,7 @@ fun EditShiftScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+            if (state.fromCalendar) CalendarLinkedHint()
             FieldLabel(stringResource(R.string.job))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.jobs.forEach { job ->
@@ -339,6 +341,25 @@ private fun FieldLabel(text: String) {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Above the form of a shift imported from the phone's calendar: changing it here detaches it. */
+@Composable
+private fun CalendarLinkedHint() {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(CALENDAR_LINKED_HINT),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.EventRepeat, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(R.string.calendar_import_linked_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+const val CALENDAR_LINKED_HINT = "calendarLinkedHint"
+
 @Composable
 private fun PreviewCard(state: EditShiftUiState, onUseCurrentRate: () -> Unit, onApplyToAll: () -> Unit) {
     val locale = currentLocale()

@@ -111,6 +111,7 @@ import com.vkurylo.shifttracker.ui.components.CircleToSquircle
 import com.vkurylo.shifttracker.ui.components.EmptyState
 import com.vkurylo.shifttracker.ui.components.JobColorDot
 import com.vkurylo.shifttracker.ui.components.MorphShape
+import com.vkurylo.shifttracker.ui.components.PullRefreshBox
 import com.vkurylo.shifttracker.ui.components.RollingAmounts
 import com.vkurylo.shifttracker.ui.components.RollingAmountsLabel
 import com.vkurylo.shifttracker.ui.components.RollingText
@@ -175,8 +176,9 @@ fun CalendarScreen(
     val spatialOffset = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
+    // The top app bar follows the list (its nestedScroll is on the list, inside pull-to-refresh), so scrolling
+    // back to the top moves the bar first and only a pull beyond that refreshes.
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = {
@@ -209,72 +211,74 @@ fun CalendarScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().testTag(CALENDAR_LIST_TAG),
-            // The last item scrolls clear of the floating navigation bar.
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + LocalHomeBarClearance.current + 24.dp),
-        ) {
-            // The month at a glance, first thing on screen: earnings, hours and shifts in one compact row.
-            if (state.loading || hasJobs) {
-                item(key = "month") {
-                    // Its bonus line is always there (also "No bonuses"), so the strip is as tall every month and the
-                    // grid below never moves; it opens the month's bonuses.
-                    MonthStrip(
-                        summary = state.monthSummary,
-                        defaultCurrency = state.defaultCurrency,
-                        forecast = state.forecast,
-                        forecastLine = state.forecastLine,
-                        bonuses = monthAllBonuses,
-                        onBonusesClick = { showMonthBonuses = true },
-                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
-                    )
+        PullRefreshBox(indicatorTop = padding.calculateTopPadding(), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection).testTag(CALENDAR_LIST_TAG),
+                // The last item scrolls clear of the floating navigation bar.
+                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + LocalHomeBarClearance.current + 24.dp),
+            ) {
+                // The month at a glance, first thing on screen: earnings, hours and shifts in one compact row.
+                if (state.loading || hasJobs) {
+                    item(key = "month") {
+                        // Its bonus line is always there (also "No bonuses"), so the strip is as tall every month and the
+                        // grid below never moves; it opens the month's bonuses.
+                        MonthStrip(
+                            summary = state.monthSummary,
+                            defaultCurrency = state.defaultCurrency,
+                            forecast = state.forecast,
+                            forecastLine = state.forecastLine,
+                            bonuses = monthAllBonuses,
+                            onBonusesClick = { showMonthBonuses = true },
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+                        )
+                    }
                 }
-            }
-            item(key = "weekdays") { WeekdayHeader() }
-            item(key = "grid") {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth(),
-                    beyondViewportPageCount = 1,
-                ) { page ->
-                    val month = baseMonth.plusMonths((page - INITIAL_PAGE).toLong())
-                    MonthGrid(
-                        month = month,
-                        shiftsByDate = state.shiftsByDate,
-                        bonusDates = state.bonusesByDate.keys,
-                        selectedDate = state.selectedDate,
-                        onDayClick = viewModel::selectDate,
-                        // Only the month on screen takes focus. Its neighbours are composed off-screen for
-                        // smooth swiping; when the activity is recreated without touch mode (keyboard, DeX,
-                        // tests) the system hands initial focus to the first day it finds, and focusing a
-                        // neighbour's day scrolled the calendar away from the month the user was on.
-                        modifier = Modifier
-                            .focusProperties { onEnter = { if (page != pagerState.currentPage) cancelFocusChange() } }
-                            .focusGroup(),
-                    )
+                item(key = "weekdays") { WeekdayHeader() }
+                item(key = "grid") {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth(),
+                        beyondViewportPageCount = 1,
+                    ) { page ->
+                        val month = baseMonth.plusMonths((page - INITIAL_PAGE).toLong())
+                        MonthGrid(
+                            month = month,
+                            shiftsByDate = state.shiftsByDate,
+                            bonusDates = state.bonusesByDate.keys,
+                            selectedDate = state.selectedDate,
+                            onDayClick = viewModel::selectDate,
+                            // Only the month on screen takes focus. Its neighbours are composed off-screen for
+                            // smooth swiping; when the activity is recreated without touch mode (keyboard, DeX,
+                            // tests) the system hands initial focus to the first day it finds, and focusing a
+                            // neighbour's day scrolled the calendar away from the month the user was on.
+                            modifier = Modifier
+                                .focusProperties { onEnter = { if (page != pagerState.currentPage) cancelFocusChange() } }
+                                .focusGroup(),
+                        )
+                    }
                 }
-            }
-            if (!state.loading && !hasJobs) {
-                item(key = "no-jobs") {
-                    EmptyState(
-                        icon = Icons.Filled.WorkOutline,
-                        title = stringResource(R.string.no_jobs_title),
-                        message = stringResource(R.string.no_jobs_message),
-                        action = { Button(onClick = onManageJobs) { Text(stringResource(R.string.add_job)) } },
-                    )
-                }
-            } else {
-                item(key = "day") {
-                    DayPanel(
-                        date = state.selectedDate,
-                        shiftsByDate = state.shiftsByDate,
-                        bonusesByDate = state.bonusesByDate,
-                        onAddShift = { onAddShift(state.selectedDate) },
-                        onEditShift = onEditShift,
-                        onAddBonus = { onAddBonus(state.selectedDate) },
-                        onEditBonus = onEditBonus,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                if (!state.loading && !hasJobs) {
+                    item(key = "no-jobs") {
+                        EmptyState(
+                            icon = Icons.Filled.WorkOutline,
+                            title = stringResource(R.string.no_jobs_title),
+                            message = stringResource(R.string.no_jobs_message),
+                            action = { Button(onClick = onManageJobs) { Text(stringResource(R.string.add_job)) } },
+                        )
+                    }
+                } else {
+                    item(key = "day") {
+                        DayPanel(
+                            date = state.selectedDate,
+                            shiftsByDate = state.shiftsByDate,
+                            bonusesByDate = state.bonusesByDate,
+                            onAddShift = { onAddShift(state.selectedDate) },
+                            onEditShift = onEditShift,
+                            onAddBonus = { onAddBonus(state.selectedDate) },
+                            onEditBonus = onEditBonus,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }

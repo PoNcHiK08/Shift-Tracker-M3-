@@ -283,6 +283,30 @@ describe('writes: updatedAt, conflicts, tombstones, undo', () => {
     expect(planWrite({ kind: 'delete', collection: 'shifts', id: ID, base: 1000 }, tombstone, NOW, LIVE)).toEqual({ ok: false, refusal: 'changed' });
   });
 
+  test('a shift from the phone’s calendar: changed or deleted here, the calendar no longer moves or removes it', () => {
+    const LINK = 'gcal:3f2a9c1b7d40:5r6b2k1m0q@google.com';
+    const OFF = 'gcal-off:3f2a9c1b7d40:5r6b2k1m0q@google.com';
+    const linked = (over: Record<string, unknown> = {}) => doc({ externalUid: LINK, ...over });
+    const imported = { ...shift, externalUid: LINK };
+    const update = (values: typeof shift): WriteOp => ({ kind: 'update', collection: 'shifts', id: ID, values, base: 1000 });
+
+    // Saved unchanged: still linked. Any change, even only the note: detached, the rest as typed.
+    expect(planWrite(update(imported), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: LINK } });
+    expect(planWrite(update({ ...imported, note: 'Zamiana' }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF, note: 'Zamiana' } });
+    expect(planWrite(update({ ...imported, end: 18 * 60 }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF, endMinute: 1080 } });
+    expect(planWrite(update({ ...imported, jobId: OTHER }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF } });
+    // Already detached, or not from the phone's calendar (a calendar file's UID): kept as it is.
+    expect(planWrite(update({ ...imported, externalUid: OFF, note: 'x' }), linked({ externalUid: OFF }), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF } });
+    expect(planWrite(update({ ...shift, externalUid: 'ics-1', note: 'x' }), doc({ externalUid: 'ics-1' }), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: 'ics-1' } });
+
+    // Deleted here: the tombstone is detached, so the phone's next import doesn't bring it back; Undo links it again.
+    const del = planWrite({ kind: 'delete', collection: 'shifts', id: ID, base: 1000 }, linked(), NOW, LIVE);
+    expect(del).toMatchObject({ ok: true, fields: { deleted: true, externalUid: OFF } });
+    if (!del.ok) throw new Error();
+    const undo = planWrite({ kind: 'restore', collection: 'shifts', id: ID, values: imported, base: del.updatedAt }, { ...del.fields }, NOW, LIVE);
+    expect(undo).toMatchObject({ ok: true, fields: { deleted: false, externalUid: LINK } });
+  });
+
   test('what the web writes reads back as the phone and the web show it', () => {
     const plans = [
       planWrite({ kind: 'create', collection: 'shifts', id: ID, values: shift }, null, NOW, LIVE),

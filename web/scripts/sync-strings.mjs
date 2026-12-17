@@ -32,6 +32,8 @@ export const KEYS = [
   'received_pay_edit', 'received_pay_amount', 'received_pay_month', 'received_pay_month_hint', 'received_pay_received_on',
   'received_pay_received_on_clear', 'received_pay_note', 'received_pay_saved', 'received_pay_deleted', 'received_pay_sheet_title',
   'text_length', 'text_too_long', 'pay_type',
+  // Calendar import (the app imports; the web only says so and detaches a shift edited here).
+  'calendar_import_linked_hint',
 ];
 export const PLURALS = ['shift_count', 'received_pay_count'];
 

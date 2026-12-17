@@ -1,0 +1,5 @@
+Shift Tracker 1.1.0
+• New: import from calendar. Turn it on in Settings, pick a calendar (e.g. "Shifts" from Google Calendar) and shifts come in by themselves. An event with a job's name in its title (e.g. "BK") goes to that job, others to the default job.
+• An overnight event is one shift. A new time updates the shift; a deleted event removes it.
+• Shifts you entered are never touched; a shift you edit stops following the calendar.
+• Pull the list down to refresh.

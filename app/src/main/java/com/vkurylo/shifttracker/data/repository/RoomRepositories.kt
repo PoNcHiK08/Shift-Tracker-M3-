@@ -170,7 +170,8 @@ class RoomShiftRepository @Inject constructor(
             unpaidBreakMinutes = unpaidBreakMinutes.coerceAtMost(duration - 1),
         )
     }
-    override suspend fun delete(shift: Shift) = dao.markDeleted(shift.id, clock.nowMillis())
+    /** By the user: a shift imported from the phone's calendar is detached too, so no import brings it back. */
+    override suspend fun delete(shift: Shift) = dao.markDeletedByHand(shift.id, clock.nowMillis())
 }
 
 @Singleton

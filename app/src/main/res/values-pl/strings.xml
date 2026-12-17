@@ -314,6 +314,38 @@
     <string name="import_empty_message">W pliku nie ma wydarzeń z godziną rozpoczęcia i zakończenia. Wydarzenia całodniowe są pomijane.</string>
     <string name="import_needs_job">Żeby zaimportować grafik, najpierw utwórz pracę, do której należą te zmiany.</string>
 
+    <!-- Import from the phone's calendar (CalendarContract): read-only, one calendar -->
+    <string name="section_calendar_import">Kalendarz</string>
+    <string name="calendar_import">Import z kalendarza</string>
+    <string name="calendar_import_summary">Pobieraj zmiany z jednego kalendarza w telefonie. Do kalendarza nic nie jest zapisywane.</string>
+    <string name="calendar_import_calendar">Kalendarz ze zmianami</string>
+    <string name="calendar_import_choose_calendar">Wybierz kalendarz</string>
+    <string name="calendar_import_no_calendars">W telefonie nie ma kalendarzy. Dodaj konto Google lub kalendarz w ustawieniach telefonu.</string>
+    <string name="calendar_import_default_job">Domyślna praca</string>
+    <string name="calendar_import_default_job_summary">%1$s — dla wydarzeń bez nazwy pracy</string>
+    <string name="calendar_import_default_job_hint">Jeśli w tytule wydarzenia nie ma nazwy żadnej pracy, zmiana trafi tutaj.</string>
+    <string name="calendar_import_choose_job">Wybierz pracę</string>
+    <string name="calendar_import_names">Nazwy prac w kalendarzu</string>
+    <string name="calendar_import_names_summary">Jeśli tytuł wydarzenia zawiera nazwę pracy (np. „BK”), zmiana trafia do niej</string>
+    <string name="calendar_import_names_hint">Nazwa pracy liczy się zawsze. Dodaj inne nazwy po przecinku — tak, jak piszesz je w kalendarzu.</string>
+    <string name="calendar_import_names_placeholder">np. BK, Burger</string>
+    <string name="calendar_import_now">Importuj teraz</string>
+    <string name="calendar_import_now_summary">Bez czekania na zmiany w kalendarzu</string>
+    <string name="calendar_import_grant">Zezwól na dostęp</string>
+    <string name="calendar_import_open_settings">Otwórz ustawienia</string>
+    <string name="calendar_import_no_permission">Brak uprawnienia do odczytu kalendarza.</string>
+    <string name="calendar_import_need_calendar">Wybierz kalendarz, z którego pobierać zmiany.</string>
+    <string name="calendar_import_no_jobs">Najpierw utwórz pracę, do której będą należeć zmiany.</string>
+    <string name="calendar_import_need_job">Wybierz domyślną pracę.</string>
+    <string name="calendar_import_calendar_gone">Kalendarza „%1$s” nie ma już w telefonie. Wybierz inny.</string>
+    <string name="calendar_import_failed">Import się nie udał: %1$s</string>
+    <string name="calendar_import_running">Importowanie…</string>
+    <string name="calendar_import_checked">Sprawdzono: %1$s</string>
+    <string name="calendar_import_last_change">Ostatnie zmiany (%1$s): dodano %2$d, zaktualizowano %3$d, usunięto %4$d</string>
+    <string name="calendar_import_skipped">Pominięte wydarzenia: %1$d (całodniowe, bez godziny lub dłuższe niż doba)</string>
+    <string name="calendar_import_waiting">Wydarzenia czekające na synchronizację kalendarza: %1$d</string>
+    <string name="calendar_import_linked_hint">Ta zmiana pochodzi z kalendarza. Jeśli ją tu zmienisz, kalendarz nie będzie jej już aktualizować ani usuwać.</string>
+
     <plurals name="apply_rate_summary">
         <item quantity="one">Zmieni się %1$d zmiana · %2$s</item>
         <item quantity="few">Zmienią się %1$d zmiany · %2$s</item>

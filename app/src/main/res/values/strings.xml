@@ -319,6 +319,38 @@
     <string name="import_empty_message">У файлі немає подій з часом початку й кінця. Події на весь день пропускаються.</string>
     <string name="import_needs_job">Щоб імпортувати графік, спершу створи роботу, до якої належать ці зміни.</string>
 
+    <!-- Import from the phone's calendar (CalendarContract): read-only, one calendar -->
+    <string name="section_calendar_import">Календар</string>
+    <string name="calendar_import">Імпорт з календаря</string>
+    <string name="calendar_import_summary">Підтягувати зміни з одного календаря телефона. У календар нічого не записується.</string>
+    <string name="calendar_import_calendar">Календар зі змінами</string>
+    <string name="calendar_import_choose_calendar">Вибери календар</string>
+    <string name="calendar_import_no_calendars">На телефоні немає календарів. Додай акаунт Google або календар у налаштуваннях телефона.</string>
+    <string name="calendar_import_default_job">Робота за замовчуванням</string>
+    <string name="calendar_import_default_job_summary">%1$s — для подій без назви роботи</string>
+    <string name="calendar_import_default_job_hint">Якщо в назві події немає назви жодної роботи, зміна піде сюди.</string>
+    <string name="calendar_import_choose_job">Вибери роботу</string>
+    <string name="calendar_import_names">Назви робіт у календарі</string>
+    <string name="calendar_import_names_summary">Якщо в назві події є назва роботи (наприклад, «BK»), зміна йде до неї</string>
+    <string name="calendar_import_names_hint">Назва роботи враховується завжди. Додай інші назви через кому — так, як пишеш їх у календарі.</string>
+    <string name="calendar_import_names_placeholder">Напр. BK, Бургер</string>
+    <string name="calendar_import_now">Імпортувати зараз</string>
+    <string name="calendar_import_now_summary">Не чекаючи змін у календарі</string>
+    <string name="calendar_import_grant">Дозволити доступ</string>
+    <string name="calendar_import_open_settings">Відкрити налаштування</string>
+    <string name="calendar_import_no_permission">Немає дозволу читати календар.</string>
+    <string name="calendar_import_need_calendar">Вибери календар, з якого брати зміни.</string>
+    <string name="calendar_import_no_jobs">Спершу створи роботу, до якої належатимуть зміни.</string>
+    <string name="calendar_import_need_job">Вибери роботу за замовчуванням.</string>
+    <string name="calendar_import_calendar_gone">Календаря «%1$s» більше немає на телефоні. Вибери інший.</string>
+    <string name="calendar_import_failed">Не вдалося імпортувати: %1$s</string>
+    <string name="calendar_import_running">Імпорт…</string>
+    <string name="calendar_import_checked">Перевірено: %1$s</string>
+    <string name="calendar_import_last_change">Останні зміни (%1$s): додано %2$d, оновлено %3$d, видалено %4$d</string>
+    <string name="calendar_import_skipped">Пропущено подій: %1$d (на весь день, без часу або довші за добу)</string>
+    <string name="calendar_import_waiting">Подій чекають на синхронізацію календаря: %1$d</string>
+    <string name="calendar_import_linked_hint">Ця зміна з календаря. Якщо змінити її тут, календар більше не оновлюватиме й не видалятиме її.</string>
+
     <plurals name="apply_rate_summary">
         <item quantity="one">Зміниться %1$d зміна · %2$s</item>
         <item quantity="few">Зміняться %1$d зміни · %2$s</item>

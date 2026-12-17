@@ -169,6 +169,32 @@ interface ShiftDao {
     @Query("UPDATE shifts SET deleted = 1, dirty = 1, updated_at = MAX(updated_at + 1, :now) WHERE id = :id AND deleted = 0")
     suspend fun markDeleted(id: Long, now: Long)
 
+    /**
+     * [markDeleted] by the user: a shift imported from the phone's calendar is also detached from its event
+     * (`gcal:` becomes `gcal-off:`, see CalendarLink), so the next import doesn't bring it back.
+     */
+    @Query(
+        """
+        UPDATE shifts SET deleted = 1, dirty = 1, updated_at = MAX(updated_at + 1, :now),
+            external_uid = CASE WHEN external_uid LIKE 'gcal:%' THEN 'gcal-off:' || substr(external_uid, 6) ELSE external_uid END
+        WHERE id = :id AND deleted = 0
+        """,
+    )
+    suspend fun markDeletedByHand(id: Long, now: Long)
+
+    /**
+     * What a calendar import looks at: every shift linked to (or detached from) a calendar event, deleted ones too,
+     * and the live shifts between the two days (they may be linked to an event at the same time). Shifts of a
+     * deleted job count as deleted.
+     */
+    @Query(
+        """
+        SELECT s.*, j.deleted AS job_deleted FROM shifts s INNER JOIN jobs j ON j.id = s.job_id
+        WHERE s.external_uid LIKE 'gcal%' OR (s.deleted = 0 AND j.deleted = 0 AND s.date_epoch_day BETWEEN :fromEpochDay AND :toEpochDay)
+        """,
+    )
+    suspend fun calendarImportCandidates(fromEpochDay: Long, toEpochDay: Long): List<ShiftWithJobDeleted>
+
     /** The record with this sync id, even when it is a tombstone. */
     @Query("SELECT * FROM shifts WHERE sync_id = :syncId")
     suspend fun getBySyncId(syncId: String): ShiftEntity?

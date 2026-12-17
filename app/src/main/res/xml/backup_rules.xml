@@ -4,4 +4,6 @@
     <include domain="file" path="datastore" />
     <!-- Cloud sync's link and position (SyncPreferences): restored elsewhere they wouldn't match the data. -->
     <exclude domain="file" path="datastore/sync.preferences_pb" />
+    <!-- Calendar import (CalendarImportPreferences): this phone's calendar and job row ids and installation id. -->
+    <exclude domain="file" path="datastore/calendar_import.preferences_pb" />
 </full-backup-content>
