@@ -15,6 +15,7 @@ import {
   shiftValues,
   type ShiftForm,
 } from '../edit/forms';
+import { isLinked } from '../edit/calendar-link';
 import { limitInput } from '../edit/money-input';
 import { cssColor, money, rate, time } from '../ui/format';
 import { icon } from '../ui/icons';
@@ -113,6 +114,9 @@ export class ShiftEditor extends EditorBase<ShiftForm> {
     const update = (next: ShiftForm) => this.setForm(next);
     const breakMinutes = breakValue(form);
     const body = html`
+      ${!form.isNew && isLinked(form.externalUid)
+        ? html`<p class="body-medium calendar-linked" data-testid="calendar-linked">${icon('event')}<span>${t.t('calendar_import_linked_hint')}</span></p>`
+        : nothing}
       <span class="field-label label-large">${t.t('job')}</span>
       <div class="pills" role="radiogroup" aria-label=${t.t('job')} data-testid="job-pills">
         ${this.jobs.map(

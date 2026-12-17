@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.vkurylo.shifttracker.di.ApplicationScope
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
+import com.vkurylo.shifttracker.domain.calendar.CalendarLink
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.EarningsMode
 import com.vkurylo.shifttracker.domain.model.Job
@@ -56,6 +57,8 @@ data class EditShiftUiState(
     val baseline: ShiftDraft? = null,
     /** The user set the start or end: a new shift's times no longer follow the job picked. */
     val timesSetByUser: Boolean = false,
+    /** Imported from the phone's calendar and still linked: a change here detaches it (see [CalendarLink.detach]). */
+    val fromCalendar: Boolean = false,
 ) {
     /** What Save would store, as far as the user can change it. */
     val draft: ShiftDraft
@@ -157,6 +160,7 @@ class EditShiftViewModel @Inject constructor(
                     note = existing.note.orEmpty(),
                     rateGrosze = existing.hourlyRateGrosze,
                     secondRate = existing.secondRate,
+                    fromCalendar = CalendarLink.isLinked(existing.externalUid),
                 )
             } else {
                 val job = jobs.singleOrNull() ?: jobs.firstOrNull()
@@ -256,7 +260,7 @@ class EditShiftViewModel @Inject constructor(
             return
         }
         val job = state.selectedJob ?: return
-        val shift = Shift(
+        val edited = Shift(
             id = original?.id ?: 0,
             jobId = job.id,
             date = state.date,
@@ -268,6 +272,9 @@ class EditShiftViewModel @Inject constructor(
             externalUid = original?.externalUid,
             secondRate = state.secondRate,
         )
+        // Changed by hand, a shift imported from the phone's calendar is the user's own from now on: the calendar
+        // no longer updates or removes it. Saved unchanged, it stays linked.
+        val shift = if (edited != original) edited.copy(externalUid = CalendarLink.detach(edited.externalUid)) else edited
         _uiState.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {

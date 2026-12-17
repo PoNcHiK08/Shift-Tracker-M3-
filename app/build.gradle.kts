@@ -47,7 +47,7 @@ android {
         // CI passes the run number + 100 so every build installs over the previous one (see build-apk.yml).
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         // The app's version. A release is the tag v<versionName> (docs/play-release.md, "Releasing a version").
-        versionName = "1.0.0"
+        versionName = "1.1.0"
         buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

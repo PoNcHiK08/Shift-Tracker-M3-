@@ -51,7 +51,7 @@ A local build has cloud sync only with your `app/google-services.json` in place.
 
 ## Releasing a version
 
-A version's name is `versionName` in `app/build.gradle.kts` (1.0.0 now). Its release is the tag `v<versionName>` and
+A version's name is `versionName` in `app/build.gradle.kts` (1.1.0 now). Its release is the tag `v<versionName>` and
 the GitHub release **Shift Tracker &lt;versionName&gt;**.
 
 1. Write the release notes in `docs/release-notes/<versionName>/uk.txt`, `en.txt` and `pl.txt`, each at most 500
@@ -158,6 +158,7 @@ apps fails ("Google refused the sign-in… SHA-1") until Firebase knows that key
 | Health apps | No |
 | Government apps | No |
 | Advertising ID | No (the app doesn't use it; the merged manifest has no `AD_ID` permission) |
+| Calendar permission | `READ_CALENDAR` (1.1.0+) is an ordinary runtime permission, not one of Play's restricted ones with a declaration form when this was written; if Play Console asks about it anyway, the use is "Import from calendar" as the privacy policy describes |
 | Data safety | See below |
 
 **Data safety** (answers for this app as it is now):
@@ -174,6 +175,9 @@ apps fails ("Google refused the sign-in… SHA-1") until Firebase knows that key
     Firebase stores it, so declare it).
   - Financial info → **Other financial info** (pay rates, earnings, bonuses, received payments).
   - App activity → **Other user-generated content** (jobs, shifts and their notes).
+  - Calendar → **Calendar events** (only with "Import from calendar" on: the app reads one calendar's events on the
+    phone to make shifts; with sync on, an imported shift goes to the cloud with its event's identifier, never the
+    event's title). Collected, not shared, optional, purpose **App functionality** only.
 - **Not collected:** location, contacts, photos, files, device IDs for ads, crash logs or diagnostics (the crash
   report stays on the phone; the user shares it themselves if they want). Shared with third parties: **nothing**.
 - Check Google's per-SDK list for Firebase Authentication and Cloud Firestore before you submit, in case it changed:

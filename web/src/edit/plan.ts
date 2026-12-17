@@ -8,8 +8,10 @@ import {
   type EditableCollection,
   type EditableRecord,
   type Fields,
+  type ShiftValues,
   type Values,
 } from './documents';
+import { deletedShift, editedShift } from './calendar-link';
 
 /*
  * What one write from the web does, decided from the document as the server has it right now (read in the same
@@ -75,14 +77,20 @@ export function planWrite(op: WriteOp, server: ServerDocument, now: number, live
   if (record.updatedAt !== op.base) return refuse('changed');
 
   switch (op.kind) {
-    case 'update':
+    case 'update': {
       if (record.deleted) return refuse('changed');
       if (!liveJobIds.has(op.values.jobId)) return refuse('no-job');
-      return write(op.values, false, record.updatedAt);
-    case 'delete':
+      // A shift from the phone's calendar, changed here, is the user's own from now on (as in the app).
+      const values = op.collection === 'shifts' ? editedShift(valuesOf(record) as ShiftValues, op.values as ShiftValues) : op.values;
+      return write(values, false, record.updatedAt);
+    }
+    case 'delete': {
       if (record.deleted) return refuse('changed');
-      // The tombstone keeps the record's last values, as the app's tombstones do.
-      return write(valuesOf(record), true, record.updatedAt);
+      // The tombstone keeps the record's last values, as the app's tombstones do; a shift from the phone's calendar
+      // is detached, so the phone's next import doesn't bring it back. Undo (restore) writes it back linked.
+      const values = valuesOf(record);
+      return write(op.collection === 'shifts' ? deletedShift(values as ShiftValues) : values, true, record.updatedAt);
+    }
     case 'restore':
       if (!record.deleted) return refuse('changed');
       if (!liveJobIds.has(op.values.jobId)) return refuse('no-job');

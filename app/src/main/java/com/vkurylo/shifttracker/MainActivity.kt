@@ -27,7 +27,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.vkurylo.shifttracker.ui.theme.isDark
 import com.vkurylo.shifttracker.widget.LaunchRequest
 import com.vkurylo.shifttracker.widget.WidgetLaunch
+import com.vkurylo.shifttracker.data.calendar.CalendarImportController
+import com.vkurylo.shifttracker.data.RefreshController
 import com.vkurylo.shifttracker.data.sync.SyncController
+import com.vkurylo.shifttracker.ui.components.LocalPullRefresh
+import com.vkurylo.shifttracker.ui.components.PullRefresh
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,13 +42,17 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var syncController: SyncController
+    @Inject lateinit var calendarImport: CalendarImportController
+    @Inject lateinit var refresh: RefreshController
 
     /** A widget tap waiting for the navigation graph (see [ShiftTrackerNavHost]). */
     private val launchRequests = MutableStateFlow<LaunchRequest?>(null)
 
     override fun onStart() {
         super.onStart()
-        // Cloud sync, if the user turned it on: at start and on coming back to the app (at most once a minute).
+        // Calendar import and cloud sync, if the user turned them on: at start and on coming back to the app (each at
+        // most once a minute). What the import brings is uploaded by the sync its changes set off.
+        calendarImport.onForeground()
         syncController.onForeground()
     }
 
@@ -58,6 +66,9 @@ class MainActivity : AppCompatActivity() {
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
             val prefs = preferences ?: return@setContent // DataStore loads in a few ms
             val earningsDisplay by viewModel.earningsDisplay.collectAsStateWithLifecycle()
+            val refreshing by refresh.refreshing.collectAsStateWithLifecycle()
+            val canRefresh by refresh.available.collectAsStateWithLifecycle(initialValue = false)
+            val pullRefresh = remember(refreshing, canRefresh) { PullRefresh(canRefresh, refreshing, refresh::refresh) }
             val darkTheme = prefs.themeMode.isDark()
 
             // Keep status/navigation bar icons readable when the app theme differs from the system one.
@@ -70,7 +81,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             ShiftTrackerTheme(darkTheme = darkTheme, dynamicColor = prefs.useDynamicColor) {
-                CompositionLocalProvider(LocalEarningsDisplay provides earningsDisplay) {
+                CompositionLocalProvider(LocalEarningsDisplay provides earningsDisplay, LocalPullRefresh provides pullRefresh) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         val launch by launchRequests.collectAsStateWithLifecycle()
                         ShiftTrackerNavHost(

@@ -314,6 +314,38 @@
     <string name="import_empty_message">The file has no events with a start and end time. All-day events are skipped.</string>
     <string name="import_needs_job">To import a schedule, first create the job these shifts belong to.</string>
 
+    <!-- Import from the phone's calendar (CalendarContract): read-only, one calendar -->
+    <string name="section_calendar_import">Calendar</string>
+    <string name="calendar_import">Import from calendar</string>
+    <string name="calendar_import_summary">Bring shifts in from one of the phone\'s calendars. Nothing is ever written to the calendar.</string>
+    <string name="calendar_import_calendar">Shifts calendar</string>
+    <string name="calendar_import_choose_calendar">Choose a calendar</string>
+    <string name="calendar_import_no_calendars">There are no calendars on this phone. Add a Google account or a calendar in the phone\'s settings.</string>
+    <string name="calendar_import_default_job">Default job</string>
+    <string name="calendar_import_default_job_summary">%1$s, for events without a job name</string>
+    <string name="calendar_import_default_job_hint">If an event\'s title names no job, the shift goes here.</string>
+    <string name="calendar_import_choose_job">Choose a job</string>
+    <string name="calendar_import_names">Job names in the calendar</string>
+    <string name="calendar_import_names_summary">If an event\'s title has a job\'s name (e.g. “BK”), the shift goes to that job</string>
+    <string name="calendar_import_names_hint">The job\'s own name always counts. Add other names, separated by commas, the way you write them in the calendar.</string>
+    <string name="calendar_import_names_placeholder">e.g. BK, Burger</string>
+    <string name="calendar_import_now">Import now</string>
+    <string name="calendar_import_now_summary">Without waiting for the calendar to change</string>
+    <string name="calendar_import_grant">Allow access</string>
+    <string name="calendar_import_open_settings">Open settings</string>
+    <string name="calendar_import_no_permission">No permission to read the calendar.</string>
+    <string name="calendar_import_need_calendar">Choose the calendar to take shifts from.</string>
+    <string name="calendar_import_no_jobs">Create a job first, so the shifts have somewhere to go.</string>
+    <string name="calendar_import_need_job">Choose a default job.</string>
+    <string name="calendar_import_calendar_gone">The calendar “%1$s” is no longer on this phone. Choose another one.</string>
+    <string name="calendar_import_failed">Import failed: %1$s</string>
+    <string name="calendar_import_running">Importing…</string>
+    <string name="calendar_import_checked">Checked: %1$s</string>
+    <string name="calendar_import_last_change">Last changes (%1$s): %2$d added, %3$d updated, %4$d removed</string>
+    <string name="calendar_import_skipped">Events skipped: %1$d (all-day, no time, or longer than a day)</string>
+    <string name="calendar_import_waiting">Events waiting for the calendar to sync: %1$d</string>
+    <string name="calendar_import_linked_hint">This shift comes from the calendar. If you change it here, the calendar will no longer update or remove it.</string>
+
     <plurals name="apply_rate_summary">
         <item quantity="one">%1$d shift will change · %2$s</item>
         <item quantity="other">%1$d shifts will change · %2$s</item>

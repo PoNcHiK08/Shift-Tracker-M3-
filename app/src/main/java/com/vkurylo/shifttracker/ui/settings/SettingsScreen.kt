@@ -106,6 +106,8 @@ fun SettingsScreen(
     onImportIcs: (Uri) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     siteUrl: String = BuildConfig.SITE_URL,
+    // Settings → Calendar import, after the Work section; a slot, so the screen's tests need no calendar.
+    calendarImport: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cloud by viewModel.cloud.collectAsStateWithLifecycle()
@@ -231,6 +233,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            item { calendarImport() }
 
             item { SectionHeader(stringResource(R.string.section_appearance)) }
             item {
@@ -698,7 +702,7 @@ fun SettingsScreen(
 
 /** A settings row as one segment of its section's group. */
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     index: Int,
     count: Int,
     onClick: (() -> Unit)? = null,
@@ -718,11 +722,11 @@ private fun SettingsRow(
 }
 
 /** The segment draws the row's background, so the list item itself is transparent. */
-private val TransparentListItem: ListItemColors
+internal val TransparentListItem: ListItemColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** The Activity behind a Compose context (Credential Manager shows its sheet over an Activity). */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

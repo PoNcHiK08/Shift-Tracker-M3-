@@ -41,6 +41,8 @@ import com.vkurylo.shifttracker.domain.repository.PayoutRepository
 import com.vkurylo.shifttracker.domain.repository.PreferencesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRatesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRepository
+import com.vkurylo.shifttracker.data.calendar.AndroidCalendarSource
+import com.vkurylo.shifttracker.data.calendar.CalendarSource
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -105,6 +107,7 @@ abstract class RepositoryModule {
     @Binds abstract fun bindSafetyBackup(impl: FileSafetyBackup): SafetyBackup
     @Binds abstract fun bindServerClock(impl: FirestoreHostClock): ServerClock
     @Binds abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
+    @Binds abstract fun bindCalendarSource(impl: AndroidCalendarSource): CalendarSource
 }
 
 @javax.inject.Qualifier

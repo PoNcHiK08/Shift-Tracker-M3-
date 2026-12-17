@@ -46,7 +46,7 @@
 
 <section data-lang="uk" lang="uk">
   <h1>Політика конфіденційності</h1>
-  <p class="meta">Shift Tracker · Оновлено 25 листопада 2026 року</p>
+  <p class="meta">Shift Tracker · Оновлено 17 грудня 2026 року</p>
   <p>Shift Tracker — застосунок, щоб записувати робочі зміни й бачити, скільки ти заробляєш. Тут пояснено, які дані
     обробляє застосунок, де вони зберігаються і як ти ними керуєш.</p>
   <div class="summary">
@@ -74,6 +74,14 @@
   <p>Коли ти імпортуєш календар (.ics), застосунок читає лише вибраний тобою файл; зміни, які ти вирішиш
     імпортувати, зберігаються як усі інші. Віджет на головному екрані показує ті самі дані й нічого окремо не
     зберігає.</p>
+  <p>«Імпорт з календаря» (за бажанням) підтягує зміни з одного календаря на телефоні, наприклад синхронізованого
+    календаря Google. Дозвіл на читання календаря (READ_CALENDAR) застосунок просить лише тоді, коли ти вмикаєш цей
+    перемикач. Він читає список календарів телефона (назва, акаунт, колір), щоб можна було вибрати один, а з вибраного — лише
+    події від 30 днів тому до 60 днів уперед: назву, початок і кінець. Назва події потрібна тільки для того, щоб
+    визначити роботу, і не зберігається. Кожна імпортована зміна зберігає ідентифікатор своєї події й код, утворений
+    з ідентифікатора календаря, щоб не створювати дублів і стежити за змінами події. Застосунок ніколи нічого не
+    записує в календар. Імпорт можна вимкнути будь-коли (імпортовані зміни залишаються), а дозвіл — відкликати в
+    налаштуваннях Android.</p>
   <p>Якщо в налаштуваннях телефона ввімкнено резервне копіювання, Android може додати дані застосунку до резервної
     копії телефона у твоєму акаунті Google і перенести їх на новий телефон. Це робить Android і Google згідно з
     твоїми налаштуваннями копіювання; прив’язка до синхронізації в копію не потрапляє.</p>
@@ -86,7 +94,8 @@
       акаунта. Під час входу через Google Firebase отримує також твоє ім’я й посилання на фото профілю; застосунок
       їх не використовує.</li>
     <li>Cloud Firestore зберігає твої роботи, зміни, ставки, бонуси й отримані виплати (кожен запис із часом
-      останньої зміни) та позначку з датою створення твоїх даних у хмарі.</li>
+      останньої зміни; зміна з календаря — ще й ідентифікатор своєї події) та позначку з датою створення твоїх
+      даних у хмарі.</li>
     <li>Кожен акаунт має доступ лише до власних даних. Дані передаються зашифрованим з’єднанням, і Google зберігає
       їх зашифрованими. Це не наскрізне шифрування: як власник проєкту Firebase розробник технічно може їх бачити й
       звертається до них лише тоді, коли це потрібно для роботи синхронізації, наприклад щоб виправити збій
@@ -157,7 +166,7 @@
 
 <section data-lang="en" lang="en">
   <h1>Privacy policy</h1>
-  <p class="meta">Shift Tracker · Last updated 25 November 2026</p>
+  <p class="meta">Shift Tracker · Last updated 17 December 2026</p>
   <p>Shift Tracker is an app for recording your work shifts and seeing what you earn. This policy explains what data
     the app handles, where it is kept and how you control it.</p>
   <div class="summary">
@@ -183,6 +192,13 @@
   </ul>
   <p>When you import a calendar file (.ics), the app reads only the file you pick; the shifts you choose to import
     are stored like any others. The home-screen widget shows the same data and stores nothing of its own.</p>
+  <p>The optional "Import from calendar" brings shifts in from one calendar on your phone, such as a synced Google
+    calendar. The app asks for permission to read your calendar (READ_CALENDAR) only when you turn this switch on. It
+    reads the phone's list of calendars (name, account, colour) so you can pick one, and from that one only the events
+    from 30 days ago to 60 days ahead: their title, start and end. The title is used only to find the job and is not
+    stored. Each imported shift keeps its event's identifier and a code derived from the calendar's, so that it is
+    never duplicated and follows changes to the event. The app never writes anything to your calendar. You can turn
+    import off at any time (imported shifts stay), and take the permission back in Android's settings.</p>
   <p>If backup is turned on in your phone's settings, Android may include the app's data in your phone's backup to
     your Google account and move it to a new phone. Android and Google do this under your backup settings; the
     app's link to cloud sync is left out of it.</p>
@@ -195,7 +211,8 @@
       Signing in with Google also gives Firebase your name and a link to your profile picture; the app doesn't use
       them.</li>
     <li>Cloud Firestore keeps your jobs, shifts, rates, bonuses and received payments (each with the time it was
-      last changed), and a marker with the date your cloud data was created.</li>
+      last changed; a shift imported from your calendar also with its event's identifier), and a marker with the
+      date your cloud data was created.</li>
     <li>Each account can reach only its own data. Data travels over encrypted connections and Google stores it
       encrypted. It is not end-to-end encrypted: as the owner of the Firebase project, the developer could
       technically see it, and only looks at it when sync needs it, for example to fix a problem you reported.</li>
@@ -262,7 +279,7 @@
 
 <section data-lang="pl" lang="pl">
   <h1>Polityka prywatności</h1>
-  <p class="meta">Shift Tracker · Ostatnia aktualizacja: 25 listopada 2026 r.</p>
+  <p class="meta">Shift Tracker · Ostatnia aktualizacja: 17 grudnia 2026 r.</p>
   <p>Shift Tracker to aplikacja do zapisywania zmian w pracy i sprawdzania, ile zarabiasz. Tu wyjaśniamy, jakie
     dane obsługuje aplikacja, gdzie są przechowywane i jak nimi zarządzasz.</p>
   <div class="summary">
@@ -290,6 +307,14 @@
   <p>Gdy importujesz plik kalendarza (.ics), aplikacja czyta tylko wybrany przez Ciebie plik; zmiany, które
     postanowisz zaimportować, są zapisywane jak wszystkie inne. Widżet na ekranie głównym pokazuje te same dane i
     nie przechowuje niczego osobno.</p>
+  <p>Opcjonalny „Import z kalendarza” pobiera zmiany z jednego kalendarza w telefonie, np. synchronizowanego
+    kalendarza Google. Aplikacja prosi o uprawnienie do odczytu kalendarza (READ_CALENDAR) dopiero wtedy, gdy
+    włączasz ten przełącznik. Czyta listę kalendarzy telefonu (nazwa, konto, kolor), żeby można było wybrać jeden, a z
+    wybranego tylko wydarzenia od 30 dni wstecz do 60 dni naprzód: tytuł, początek i koniec. Tytuł służy wyłącznie do
+    rozpoznania pracy i nie jest zapisywany. Każda zaimportowana zmiana przechowuje identyfikator swojego wydarzenia
+    i kod utworzony z identyfikatora kalendarza, żeby nie powstawały duplikaty, a zmiana podążała za zmianami
+    wydarzenia. Aplikacja nigdy nic nie zapisuje w kalendarzu. Import można w każdej chwili wyłączyć (zaimportowane
+    zmiany zostają), a uprawnienie cofnąć w ustawieniach Androida.</p>
   <p>Jeśli w ustawieniach telefonu włączona jest kopia zapasowa, Android może dołączyć dane aplikacji do kopii
     zapasowej telefonu na Twoim koncie Google i przenieść je na nowy telefon. Robią to Android i Google zgodnie z
     Twoimi ustawieniami kopii; powiązanie z synchronizacją nie trafia do kopii.</p>
@@ -302,7 +327,8 @@
       Przy logowaniu przez Google Firebase dostaje też Twoje imię i nazwisko oraz link do zdjęcia profilowego;
       aplikacja z nich nie korzysta.</li>
     <li>Cloud Firestore przechowuje Twoje prace, zmiany, stawki, premie i otrzymane wypłaty (każdy wpis z czasem
-      ostatniej zmiany) oraz znacznik z datą utworzenia Twoich danych w chmurze.</li>
+      ostatniej zmiany; zmiana z kalendarza także z identyfikatorem swojego wydarzenia) oraz znacznik z datą
+      utworzenia Twoich danych w chmurze.</li>
     <li>Każde konto ma dostęp tylko do własnych danych. Dane są przesyłane szyfrowanym połączeniem, a Google
       przechowuje je zaszyfrowane. Nie jest to szyfrowanie end-to-end: jako właściciel projektu Firebase deweloper
       technicznie może je zobaczyć i zagląda do nich tylko wtedy, gdy wymaga tego synchronizacja, np. żeby naprawić
