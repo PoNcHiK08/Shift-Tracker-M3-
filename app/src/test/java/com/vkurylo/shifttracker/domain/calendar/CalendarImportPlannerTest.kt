@@ -324,6 +324,39 @@ class CalendarImportPlannerTest {
     }
 
     @Test
+    fun `events moved to the new calendar before it is chosen bring their shifts back as the same records`() {
+        val store = Store()
+        store.import(event("m1", today, "16:00", "01:30", "BK"), event("m2", today.plusDays(1), "08:00", "16:00", "BK"), calendar = "main")
+        val first = store.live().first { it.date == today }
+        store.edit(first.id) { it.copy(unpaidBreakMinutes = 30) }
+        // Moved out of the main calendar while it is still the chosen one: its import removes them.
+        assertEquals(2, store.import(calendar = "main").removed.size)
+        assertTrue(store.live().isEmpty())
+
+        val plan = store.import(event("s1", today, "16:00", "01:30", "BK"), event("s2", today.plusDays(1), "08:00", "16:00", "BK"))
+
+        assertEquals(setOf(first.id, first.id + 1), plan.added.map { it.id }.toSet())
+        val live = store.live().sortedBy { it.date }
+        assertEquals(listOf("gcal:$cal:s1", "gcal:$cal:s2"), live.map { it.externalUid })
+        assertEquals(30, live.first().unpaidBreakMinutes)
+    }
+
+    @Test
+    fun `a shift deleted by hand under the old calendar doesn't come back with the new one`() {
+        val store = Store()
+        store.import(event("m1", today, "16:00", "23:00", "BK"), calendar = "main")
+        val mine = store.live().single()
+        store.edit(mine.id) { it.copy(externalUid = CalendarLink.detach(it.externalUid)) }
+        store.shifts = store.shifts.map { if (it.shift.id == mine.id) it.copy(deleted = true) else it }
+
+        val plan = store.import(event("s1", today, "16:00", "23:00", "BK"))
+
+        // The new event is a new shift; the one deleted by hand stays deleted.
+        assertTrue(plan.added.single().id == 0L)
+        assertTrue(store.shifts.single { it.shift.id == mine.id }.deleted)
+    }
+
+    @Test
     fun `after switching, the old calendar's shifts without an event in the new one stay as they are`() {
         val store = Store()
         store.import(event("m1", today, "16:00", "23:00", "BK"), calendar = "main")

@@ -56,7 +56,8 @@ data class CalendarImportPlan(
  * - A shift entered by hand (or from a .ics file) is never changed, except that one with the same day, start and
  *   end as an event that has no shift yet is linked to it instead of getting a duplicate. So is a shift from a
  *   calendar chosen before (also one changed by hand there): after switching calendars, the new one's events take
- *   over the shifts at their times.
+ *   over the shifts at their times. One that calendar's import removed because its event was moved out of it comes
+ *   back as the same record.
  *   (Phones of one account with import on should choose the same calendar: two calendars would take such shifts
  *   from each other.)
  * - A detached shift (changed or deleted by hand) keeps its event from ever being imported again.
@@ -111,6 +112,11 @@ object CalendarImportPlanner {
         // the same day and times as an event is linked to it instead of doubled, so switching to another calendar
         // (e.g. from the main one to "Shifts", with the events moved or copied there) keeps the shifts there are.
         val byHand = stored.filter { !it.deleted && CalendarLink.parse(it.shift.externalUid)?.calendarKey != calendarKey }
+        // Removed by an import of a calendar chosen before because their events left it: moved to the new calendar
+        // before it was chosen here. Such a shift comes back as the same record (never one deleted by hand).
+        val leftBefore = stored.filter { s ->
+            s.deleted && CalendarLink.parse(s.shift.externalUid)?.let { !it.detached && it.calendarKey != calendarKey } == true
+        }
         val usedByHand = HashSet<Long>()
 
         val added = mutableListOf<Shift>()
@@ -138,12 +144,16 @@ object CalendarImportPlanner {
                 added += tombstone.stored.shift.following(event)
                 continue
             }
-            val match = byHand
-                .filter { it.shift.id !in usedByHand && it.shift.date == event.date && it.shift.start == event.start && it.shift.end == event.end }
-                .minWithOrNull(compareBy<StoredShift>({ it.shift.jobId != event.job.id }, { it.shift.id }))
+            val match = sameTime(byHand, event, usedByHand)
             if (match != null) {
                 usedByHand += match.shift.id
                 linked += match.shift.following(event)
+                continue
+            }
+            val moved = sameTime(leftBefore, event, usedByHand)
+            if (moved != null) {
+                usedByHand += moved.shift.id
+                added += moved.shift.following(event)
                 continue
             }
             added += Shift(
@@ -166,6 +176,12 @@ object CalendarImportPlanner {
 
         return CalendarImportPlan(added, changed, linked, removed.distinct(), skipped)
     }
+
+    /** The shift of [candidates] at [event]'s day and times, preferably of its job, not taken yet. */
+    private fun sameTime(candidates: List<StoredShift>, event: Wanted, taken: Set<Long>): StoredShift? =
+        candidates
+            .filter { it.shift.id !in taken && it.shift.date == event.date && it.shift.start == event.start && it.shift.end == event.end }
+            .minWithOrNull(compareBy<StoredShift>({ it.shift.jobId != event.job.id }, { it.shift.id }))
 
     private class Wanted(val link: String, val syncId: String, val date: LocalDate, val start: LocalTime, val end: LocalTime, val job: Job)
 
