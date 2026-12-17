@@ -285,4 +285,37 @@ class CalendarImporterTest {
         val local = calendar.copy(accountType = "LOCAL", remoteId = null)
         assertFalse(CalendarKeys.calendarKey(local, "install-a") == CalendarKeys.calendarKey(local, "install-b"))
     }
+
+    @Test
+    fun switchingToANewShiftsCalendarKeepsTheShiftsWithoutDoubles() = runBlocking {
+        // Imported from the main calendar first, the overnight one with the user's break.
+        val main = calendar.copy(id = 1, name = "me@example.com", remoteId = "me@example.com")
+        source.calendars = listOf(main, calendar)
+        prefs.update { it.copy(calendarId = main.id) }
+        source.occurrences = listOf(event(1, today, "16:00", "01:30", "BK"), event(2, today.plusDays(1), "08:00", "16:00"))
+        importer.run()
+        val overnight = live().single { it.date == today }
+        shifts.upsert(overnight.copy(unpaidBreakMinutes = 30))
+        uploaded()
+
+        // "Shifts" chosen, with the same shifts moved there (new event ids) and one more.
+        prefs.update { it.copy(calendarId = calendar.id) }
+        source.occurrences = listOf(
+            event(11, today, "16:00", "01:30", "BK"),
+            event(12, today.plusDays(1), "08:00", "16:00"),
+            event(13, today.plusDays(2), "12:00", "20:00"),
+        )
+        val run = importer.run()!!
+
+        assertEquals(CalendarImportChange(now, added = 1, updated = 2), run.change)
+        val after = live().sortedBy { it.date }
+        assertEquals(3, after.size)
+        assertEquals(overnight.id, after.first().id)
+        assertEquals(30, after.first().unpaidBreakMinutes)
+        val newKey = CalendarKeys.calendarKey(calendar, prefs.installId())
+        assertTrue(after.all { CalendarLink.parse(it.externalUid)!!.calendarKey == newKey && CalendarLink.isLinked(it.externalUid) })
+        // Three records to upload, none deleted.
+        assertEquals(3, waitingUploads())
+        assertTrue(db.shiftDao().getAll().none { it.deleted })
+    }
 }

@@ -123,7 +123,9 @@ otherwise English.
   a day are skipped. Each imported shift keeps its event's link (`externalUid` = `gcal:<calendar>:<event>`, from
   Google's own event id, so every phone and the web agree) and a sync id derived from it: importing again adds no
   copy, a new time updates the shift (its break, note and rates stay), a deleted event removes it. A shift entered by
-  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Editing
+  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Switching
+  to another calendar works the same way: its events take over the shifts at their day and times (the old calendar's
+  shifts are never removed by the new one), so moving shifts from the main calendar to "Shifts" makes no doubles. Editing
   or deleting an imported shift (in the app or on the web) detaches it (`gcal-off:`): the calendar no longer moves or
   removes it. When it imports: at app start and coming back to it (at most once a minute), pull-to-refresh on
   Calendar and Summary, a WorkManager job with a content-URI trigger on the calendar's events (re-queued after each
