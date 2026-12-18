@@ -1,16 +1,24 @@
 package com.vkurylo.shifttracker.data.calendar
 
 import android.Manifest
+import android.accounts.Account
 import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.database.Cursor
+import android.os.Bundle
+import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +52,7 @@ class AndroidCalendarSource internal constructor(
             Calendars.OWNER_ACCOUNT,
             Calendars.NAME,
         )
+        // No selection: every calendar there is, visible or not, synced or not, whatever its account.
         resolver.query(Calendars.CONTENT_URI, projection, null, null, null).readAll { c ->
             val accountType = c.text(Calendars.ACCOUNT_TYPE).orEmpty()
             DeviceCalendar(
@@ -60,6 +69,34 @@ class AndroidCalendarSource internal constructor(
             )
         }.sortedWith(compareBy({ it.accountName.lowercase() }, { it.name.lowercase() }, { it.id }))
     }
+
+    override suspend fun requestSync(): Int = withContext(Dispatchers.IO) {
+        if (!hasPermission()) return@withContext 0
+        val accounts = resolver.query(Calendars.CONTENT_URI, arrayOf(Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE), null, null, null)
+            .readAll { c -> c.text(Calendars.ACCOUNT_NAME).orEmpty() to c.text(Calendars.ACCOUNT_TYPE).orEmpty() }
+            .filter { (name, type) -> name.isNotBlank() && type.isNotBlank() && type != ACCOUNT_TYPE_LOCAL }
+            .distinct()
+        val extras = Bundle().apply {
+            // Asked for by the user: now, whatever the phone's auto-sync setting and any back-off.
+            putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
+            putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+        }
+        accounts.count { (name, type) ->
+            // The system may refuse, or quietly skip, an account this app can't see; the list is read again either way.
+            runCatching { ContentResolver.requestSync(Account(name, type), CalendarContract.AUTHORITY, extras) }.isSuccess
+        }
+    }
+
+    override fun calendarChanges(): Flow<Unit> = callbackFlow {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                trySend(Unit)
+            }
+        }
+        // Without READ_CALENDAR the provider can't be watched (SecurityException): then nothing comes.
+        val watching = hasPermission() && runCatching { resolver.registerContentObserver(Calendars.CONTENT_URI, true, observer) }.isSuccess
+        awaitClose { if (watching) resolver.unregisterContentObserver(observer) }
+    }.conflate()
 
     override suspend fun occurrences(calendarId: Long, fromMillis: Long, toMillis: Long): List<EventOccurrence> = withContext(Dispatchers.IO) {
         if (!hasPermission()) throw SecurityException("READ_CALENDAR not granted")

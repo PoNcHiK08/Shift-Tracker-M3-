@@ -326,6 +326,8 @@
     <string name="calendar_import_calendar">Календар зі змінами</string>
     <string name="calendar_import_choose_calendar">Вибери календар</string>
     <string name="calendar_import_no_calendars">На телефоні немає календарів. Додай акаунт Google або календар у налаштуваннях телефона.</string>
+    <string name="calendar_import_refresh_calendars">Оновити список календарів</string>
+    <string name="calendar_import_calendar_sync_hint">Нового календаря ще немає? Він з\'явиться тут сам, щойно Google Календар синхронізує його з телефоном. Кнопка вгорі просить синхронізацію зараз.</string>
     <string name="calendar_import_default_job">Робота за замовчуванням</string>
     <string name="calendar_import_default_job_summary">%1$s — для подій без назви роботи</string>
     <string name="calendar_import_default_job_hint">Якщо в назві події немає назви жодної роботи, зміна піде сюди.</string>

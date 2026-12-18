@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -79,6 +80,10 @@ class CalendarImportSettingsTest {
     private val zmiany = DeviceCalendar(7, "Zmiany", "me@example.com", "com.google", 0xFF33AA55.toInt(), remoteId = "abc@group.calendar.google.com")
     private val moje = DeviceCalendar(3, "me@example.com", "me@example.com", "com.google", 0xFF3366CC.toInt(), remoteId = "me@example.com")
     private val source = FakeCalendarSource(listOf(moje, zmiany))
+
+    /** Made on the web after import was set up: on the phone only once Google Calendar has synced it. */
+    private val shiftsCalendar = DeviceCalendar(9, "Shifts", "me@example.com", "com.google", 0xFFAA3355.toInt(), remoteId = "shifts@group.calendar.google.com")
+    private val grafik = DeviceCalendar(11, "Grafik", "me@example.com", "com.google", 0xFF5533AA.toInt(), remoteId = "grafik@group.calendar.google.com")
 
     private lateinit var db: ShiftDatabase
     private lateinit var scope: CoroutineScope
@@ -249,6 +254,52 @@ class CalendarImportSettingsTest {
         source.occurrences = listOf(tonight("Burger King nocka"))
         runBlocking { controller.runNow() }
         assertEquals(bk, runBlocking { shifts.getAllShifts() }.single().jobId)
+    }
+
+    @Test
+    fun theCalendarListIsReadAgainEachTimeItOpensAndFollowsThePhone() {
+        runBlocking { prefs.update { it.copy(enabled = true, calendarId = zmiany.id, calendarName = zmiany.name, defaultJobId = office) } }
+        show()
+
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_CALENDAR).performClick()
+        waitFor(CALENDAR_IMPORT_OPTION + "Zmiany")
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_OPTION + "Shifts").assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.cancel)).performClick()
+        // Closed: nothing watches the phone's calendars any more.
+        waitUntil { viewModel.uiState.value.dialog == null && source.changes.subscriptionCount.value == 0 }
+
+        // Synced to the phone since: opened again, the list is read again and has it.
+        source.calendars = source.calendars + shiftsCalendar
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_CALENDAR).performClick()
+        waitFor(CALENDAR_IMPORT_OPTION + "Shifts")
+
+        // While it is open, a calendar that lands on the phone is listed at once.
+        waitUntil { source.changes.subscriptionCount.value == 1 }
+        source.calendars = source.calendars + grafik
+        source.changes.tryEmit(Unit)
+        waitFor(CALENDAR_IMPORT_OPTION + "Grafik")
+        assertEquals(0, source.syncRequests)
+    }
+
+    @Test
+    fun theRefreshButtonAsksForASyncAndReadsTheListAgain() {
+        runBlocking { prefs.update { it.copy(enabled = true, calendarId = zmiany.id, calendarName = zmiany.name, defaultJobId = office) } }
+        show()
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_CALENDAR).performClick()
+        waitFor(CALENDAR_IMPORT_OPTION + "Zmiany")
+        source.onSync = { source.calendars = source.calendars + shiftsCalendar }
+
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_REFRESH).performClick()
+
+        waitFor(CALENDAR_IMPORT_OPTION + "Shifts")
+        assertEquals(1, source.syncRequests)
+        waitUntil { !viewModel.uiState.value.refreshing }
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_REFRESH).assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.calendar_import_calendar_sync_hint), useUnmergedTree = true).assertExists()
+        // Picked, it is the calendar imported from.
+        composeRule.onNodeWithTag(CALENDAR_IMPORT_OPTION + "Shifts").performClick()
+        waitUntil { settings().calendarId == shiftsCalendar.id && !viewModel.uiState.value.running }
+        assertEquals("Shifts", settings().calendarName)
     }
 
     @Test

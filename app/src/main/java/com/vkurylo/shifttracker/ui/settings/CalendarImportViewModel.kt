@@ -34,6 +34,8 @@ data class CalendarImportUiState(
     val calendars: List<DeviceCalendar>? = null,
     val dialog: CalendarImportDialog? = null,
     val running: Boolean = false,
+    /** The calendar list's refresh: a sync asked for, the list being read again. */
+    val refreshing: Boolean = false,
 ) {
     val defaultJob: Job? get() = jobs.firstOrNull { it.id == settings.defaultJobId }
 }
@@ -55,7 +57,11 @@ class CalendarImportViewModel @Inject constructor(
         val calendars: List<DeviceCalendar>? = null,
         val dialog: CalendarImportDialog? = null,
         val running: Boolean = false,
+        val refreshing: Boolean = false,
     )
+
+    /** Reads the calendar list again each time the phone's calendars change, while the list is open. */
+    private var calendarWatch: kotlinx.coroutines.Job? = null
 
     val uiState: StateFlow<CalendarImportUiState> = combine(controller.settings, jobRepository.observeJobs(), local) { settings, jobs, local ->
         CalendarImportUiState(
@@ -67,6 +73,7 @@ class CalendarImportViewModel @Inject constructor(
             calendars = local.calendars,
             dialog = local.dialog,
             running = local.running,
+            refreshing = local.refreshing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarImportUiState(hasPermission = local.value.hasPermission))
 
@@ -91,19 +98,47 @@ class CalendarImportViewModel @Inject constructor(
 
     fun disable() = busy { controller.disable() }
 
+    /**
+     * The calendar list: read afresh each time it opens (never the list from before), then again each time the
+     * phone's calendars change while it is open, e.g. when Google Calendar syncs a calendar just made.
+     */
     fun openCalendars() {
-        local.update { it.copy(dialog = CalendarImportDialog.CALENDAR) }
-        viewModelScope.launch {
-            val calendars = controller.calendars()
-            local.update { it.copy(calendars = calendars) }
+        local.update { it.copy(dialog = CalendarImportDialog.CALENDAR, calendars = null) }
+        calendarWatch?.cancel()
+        calendarWatch = viewModelScope.launch {
+            loadCalendars()
+            controller.calendarChanges().collect { loadCalendars() }
         }
+    }
+
+    /** The calendar list's refresh button: the calendar accounts are asked to sync, and the list is read again. */
+    fun refreshCalendars() {
+        if (local.value.refreshing) return
+        local.update { it.copy(refreshing = true, calendars = null) }
+        viewModelScope.launch {
+            try {
+                controller.requestCalendarSync()
+                loadCalendars()
+            } finally {
+                local.update { it.copy(refreshing = false) }
+            }
+        }
+    }
+
+    private suspend fun loadCalendars() {
+        val calendars = controller.calendars()
+        local.update { it.copy(calendars = calendars) }
     }
 
     fun openJobs() = local.update { it.copy(dialog = CalendarImportDialog.JOB) }
 
     fun openNames() = local.update { it.copy(dialog = CalendarImportDialog.NAMES) }
 
-    fun closeDialog() = local.update { it.copy(dialog = null) }
+    fun closeDialog() {
+        calendarWatch?.cancel()
+        calendarWatch = null
+        local.update { it.copy(dialog = null) }
+    }
 
     fun pickCalendar(calendar: DeviceCalendar) {
         closeDialog()

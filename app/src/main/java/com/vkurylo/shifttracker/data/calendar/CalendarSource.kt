@@ -2,6 +2,7 @@ package com.vkurylo.shifttracker.data.calendar
 
 import com.vkurylo.shifttracker.domain.calendar.CalendarInstance
 import com.vkurylo.shifttracker.domain.calendar.CalendarLink
+import kotlinx.coroutines.flow.Flow
 
 /** A calendar on the phone (CalendarContract.Calendars). */
 data class DeviceCalendar(
@@ -42,8 +43,21 @@ data class EventOccurrence(
 interface CalendarSource {
     fun hasPermission(): Boolean
 
-    /** The phone's calendars, or an empty list without permission. */
+    /**
+     * The phone's calendars, or an empty list without permission. Read afresh on every call, all of them: hidden ones
+     * and ones whose events don't sync too, of every account type.
+     */
     suspend fun calendars(): List<DeviceCalendar>
+
+    /**
+     * Asks the phone to sync the calendars of each account that has one here (for a Google account, Google Calendar's
+     * sync), so that a calendar just made elsewhere comes down to the phone; returns how many accounts were asked.
+     * The sync runs later, in the background, and the system may skip it: [calendarChanges] tells when it lands.
+     */
+    suspend fun requestSync(): Int
+
+    /** Emits each time the phone's calendars change (a sync added, renamed or removed one), while it is collected. */
+    fun calendarChanges(): Flow<Unit>
 
     /** The occurrences in calendar [calendarId] that overlap [fromMillis, toMillis). Throws SecurityException without permission. */
     suspend fun occurrences(calendarId: Long, fromMillis: Long, toMillis: Long): List<EventOccurrence>

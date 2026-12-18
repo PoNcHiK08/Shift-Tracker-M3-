@@ -24,11 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +71,7 @@ const val CALENDAR_IMPORT_NOW = "calendarImportNow"
 const val CALENDAR_IMPORT_STATUS = "calendarImportStatus"
 const val CALENDAR_IMPORT_GRANT = "calendarImportGrant"
 const val CALENDAR_IMPORT_OPTION = "calendarImportOption:"
+const val CALENDAR_IMPORT_REFRESH = "calendarImportRefresh"
 const val CALENDAR_IMPORT_NAME_FIELD = "calendarImportNameField:"
 
 /**
@@ -209,6 +212,8 @@ fun CalendarImportSettings(viewModel: CalendarImportViewModel) {
         CalendarImportDialog.CALENDAR -> CalendarPicker(
             calendars = state.calendars,
             selected = state.settings.calendarId,
+            refreshing = state.refreshing,
+            onRefresh = viewModel::refreshCalendars,
             onPick = viewModel::pickCalendar,
             onDismiss = viewModel::closeDialog,
         )
@@ -239,27 +244,56 @@ private fun CalendarDot(color: Int?) {
     )
 }
 
+/**
+ * The phone's calendars to import from. A calendar just made elsewhere (on the web) is on the phone only once Google
+ * Calendar has synced it: the list follows the phone's calendars while it is open, and its refresh button asks for
+ * that sync now.
+ */
 @Composable
-private fun CalendarPicker(calendars: List<DeviceCalendar>?, selected: Long?, onPick: (DeviceCalendar) -> Unit, onDismiss: () -> Unit) {
+private fun CalendarPicker(
+    calendars: List<DeviceCalendar>?,
+    selected: Long?,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onPick: (DeviceCalendar) -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.calendar_import_choose_calendar)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.calendar_import_choose_calendar), Modifier.weight(1f))
+                IconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.testTag(CALENDAR_IMPORT_REFRESH)) {
+                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.calendar_import_refresh_calendars))
+                }
+            }
+        },
         text = {
-            when {
-                calendars == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                calendars.isEmpty() -> Text(stringResource(R.string.calendar_import_no_calendars))
-                else -> LazyColumn(Modifier.selectableGroup()) {
-                    items(calendars, key = { it.id }) { calendar ->
-                        Option(
-                            selected = calendar.id == selected,
-                            onClick = { onPick(calendar) },
-                            tag = CALENDAR_IMPORT_OPTION + calendar.name,
-                            leading = { CalendarDot(calendar.color) },
-                            title = calendar.name,
-                            subtitle = calendar.accountName.takeIf { it.isNotBlank() && it != calendar.name },
-                        )
+            Column {
+                Box(Modifier.weight(1f, fill = false)) {
+                    when {
+                        calendars == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        calendars.isEmpty() -> Text(stringResource(R.string.calendar_import_no_calendars))
+                        else -> LazyColumn(Modifier.selectableGroup()) {
+                            items(calendars, key = { it.id }) { calendar ->
+                                Option(
+                                    selected = calendar.id == selected,
+                                    onClick = { onPick(calendar) },
+                                    tag = CALENDAR_IMPORT_OPTION + calendar.name,
+                                    leading = { CalendarDot(calendar.color) },
+                                    title = calendar.name,
+                                    subtitle = calendar.accountName.takeIf { it.isNotBlank() && it != calendar.name },
+                                )
+                            }
+                        }
                     }
                 }
+                Text(
+                    stringResource(R.string.calendar_import_calendar_sync_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         },
         confirmButton = {},
