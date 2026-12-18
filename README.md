@@ -123,11 +123,14 @@ otherwise English.
   a day are skipped. Each imported shift keeps its event's link (`externalUid` = `gcal:<calendar>:<event>`, from
   Google's own event id, so every phone and the web agree) and a sync id derived from it: importing again adds no
   copy, a new time updates the shift (its break, note and rates stay), a deleted event removes it. A shift entered by
-  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Switching
-  to another calendar works the same way: its events take over the shifts at their day and times (the old calendar's
-  shifts are never removed by the new one), so moving shifts from the main calendar to "Shifts" makes no doubles. Editing
-  or deleting an imported shift (in the app or on the web) detaches it (`gcal-off:`): the calendar no longer moves or
-  removes it. When it imports: at app start and coming back to it (at most once a minute), pull-to-refresh on
+  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Editing
+  or deleting an imported shift (in the app or on the web) detaches it (`gcal-off:`, the event's id kept): the calendar
+  no longer moves, removes or imports it again, and the detached link syncs to the other phones like any change.
+  Switching to another calendar (e.g. from the main one to "Shifts", events moved or copied there with new ids): its
+  events take over the old calendar's shifts on the same day at an overlapping time instead of doubling them; one
+  still linked follows the new event, one edited by hand stays as the user left it and only takes the new event's id,
+  still detached; one deleted by hand at the event's very times stays deleted and keeps it out (the old calendar's
+  shifts are never removed by the new one). When it imports: at app start and coming back to it (at most once a minute), pull-to-refresh on
   Calendar and Summary, a WorkManager job with a content-URI trigger on the calendar's events (re-queued after each
   run), and every 15 minutes as a fallback; events from 30 days ago to 60 days ahead. An import that finds nothing new
   writes nothing (sync's daily write budget). Turning it off keeps the imported shifts.

@@ -51,6 +51,8 @@ class CalendarImportPlannerTest {
                     byId[shift.id] = byId.getValue(shift.id).copy(shift = shift, deleted = false)
                 }
             }
+            // Kept as the user made it: only its link is new, a deleted one stays deleted.
+            for (shift in plan.kept) byId[shift.id] = byId.getValue(shift.id).copy(shift = shift)
             for (id in plan.removed) byId[id] = byId.getValue(id).copy(deleted = true)
             shifts = byId.values.sortedBy { it.shift.id }
             lastPlan = plan
@@ -58,6 +60,14 @@ class CalendarImportPlannerTest {
         }
 
         fun live() = shifts.filter { !it.deleted }.map { it.shift }
+
+        /** Deleted in the app: detached and a tombstone, as the repository does it. */
+        fun deleteByHand(id: Long) {
+            shifts = shifts.map { if (it.shift.id == id) it.copy(deleted = true, shift = it.shift.copy(externalUid = CalendarLink.detach(it.shift.externalUid))) else it }
+        }
+
+        /** Changed in the app: detached, as the editor does it. */
+        fun editByHand(id: Long, change: (Shift) -> Shift) = edit(id) { change(it).copy(externalUid = CalendarLink.detach(it.externalUid)) }
         fun byHand(shift: Shift) = StoredShift(shift, "manual-${shift.id}").also { shifts = shifts + it }
         fun edit(id: Long, change: (Shift) -> Shift) {
             shifts = shifts.map { if (it.shift.id == id) it.copy(shift = change(it.shift)) else it }
@@ -311,16 +321,21 @@ class CalendarImportPlannerTest {
             event("s3", today.plusDays(2), "12:00", "20:00", "BK"),
         )
 
-        assertEquals(2, plan.linked.size)
+        assertEquals(1, plan.linked.size)
+        assertEquals(1, plan.kept.size)
         assertEquals(1, plan.added.size)
         assertTrue(plan.removed.isEmpty())
         val live = store.live().sortedBy { it.date }
         assertEquals(3, live.size)
-        assertEquals(listOf("gcal:$cal:s1", "gcal:$cal:s2", "gcal:$cal:s3"), live.map { it.externalUid })
+        // The one changed by hand holds its new event but stays the user's.
+        assertEquals(listOf("gcal-off:$cal:s1", "gcal:$cal:s2", "gcal:$cal:s3"), live.map { it.externalUid })
+        assertEquals(first.id, live.first().id)
         assertEquals("zamiana", live.first().note)
-        // From now on they follow the new calendar; the old one no longer moves or removes anything.
+        // From now on the others follow the new calendar; the old one no longer moves or removes anything.
         assertTrue(store.import(event("s1", today, "16:00", "01:30", "BK"), event("s2", today.plusDays(1), "08:00", "16:00", "BK"), event("s3", today.plusDays(2), "12:00", "20:00", "BK")).isEmpty)
-        assertEquals(LocalTime.of(17, 0), store.import(event("s1", today, "17:00", "01:30", "BK"), event("s2", today.plusDays(1), "08:00", "16:00", "BK"), event("s3", today.plusDays(2), "12:00", "20:00", "BK")).changed.single().start)
+        val moved = store.import(event("s1", today, "17:00", "01:30", "BK"), event("s2", today.plusDays(1), "09:00", "16:00", "BK"), event("s3", today.plusDays(2), "12:00", "20:00", "BK"))
+        assertEquals(listOf("gcal:$cal:s2" to LocalTime.of(9, 0)), moved.changed.map { it.externalUid to it.start })
+        assertEquals(LocalTime.of(16, 0), store.live().single { it.id == first.id }.start)
     }
 
     @Test
@@ -351,22 +366,28 @@ class CalendarImportPlannerTest {
 
         val plan = store.import(event("s1", today, "16:00", "23:00", "BK"))
 
-        // The new event is a new shift; the one deleted by hand stays deleted.
-        assertTrue(plan.added.single().id == 0L)
-        assertTrue(store.shifts.single { it.shift.id == mine.id }.deleted)
+        // The new event is the shift deleted by hand: it stays deleted and keeps the event out.
+        assertTrue(plan.added.isEmpty())
+        assertEquals(listOf(mine.id), plan.kept.map { it.id })
+        val tombstone = store.shifts.single()
+        assertTrue(tombstone.deleted)
+        assertEquals("gcal-off:$cal:s1", tombstone.shift.externalUid)
+        assertTrue(store.import(event("s1", today, "16:00", "23:00", "BK")).isEmpty)
+        assertTrue(store.live().isEmpty())
     }
 
     @Test
     fun `after switching, the old calendar's shifts without an event in the new one stay as they are`() {
         val store = Store()
-        store.import(event("m1", today, "16:00", "23:00", "BK"), calendar = "main")
+        store.import(event("m1", today, "08:00", "12:00", "BK"), calendar = "main")
 
         val plan = store.import(event("s1", today, "17:00", "23:00", "BK"))
 
-        // Different times: a new shift; the old one is neither moved nor removed.
+        // At a time apart: a new shift; the old one is neither moved nor removed.
         assertEquals(1, plan.added.size)
         assertTrue(plan.linked.isEmpty() && plan.removed.isEmpty())
         assertEquals(setOf("gcal:main:m1", "gcal:$cal:s1"), store.live().map { it.externalUid }.toSet())
+        assertTrue(store.import(event("s1", today, "17:00", "23:00", "BK")).isEmpty)
     }
 
     @Test
@@ -420,5 +441,162 @@ class CalendarImportPlannerTest {
         assertEquals(LocalTime.of(22, 0) to LocalTime.of(6, 0), shift.start to shift.end)
         assertEquals(9 * 60L, ShiftCalculator.paidMinutes(shift.date, shift.start, shift.end, 0, zone))
         assertTrue(store.shifts.isEmpty())
+    }
+
+    @Test
+    fun `a shift changed by hand before switching calendars is kept as it is and not doubled`() {
+        val store = Store()
+        // 18:00–01:30 from the main calendar, its end changed to 01:00 in the app.
+        store.import(event("m1", today, "18:00", "01:30", "BK"), calendar = "main")
+        val mine = store.live().single()
+        store.editByHand(mine.id) { it.copy(end = LocalTime.of(1, 0)) }
+
+        // "Shifts" chosen, the event copied there (a new event id) at its old 18:00–01:30.
+        val plan = store.import(event("s1", today, "18:00", "01:30", "BK"))
+
+        assertTrue(plan.added.isEmpty())
+        assertTrue(plan.linked.isEmpty() && plan.changed.isEmpty() && plan.removed.isEmpty())
+        val kept = store.live().single()
+        assertEquals(mine.id, kept.id)
+        assertEquals(LocalTime.of(18, 0) to LocalTime.of(1, 0), kept.start to kept.end)
+        assertEquals("gcal-off:$cal:s1", kept.externalUid)
+        // Syncing again: nothing.
+        assertTrue(store.import(event("s1", today, "18:00", "01:30", "BK")).isEmpty)
+        // The event changed in the calendar: the user's version wins.
+        assertTrue(store.import(event("s1", today, "17:00", "02:00", "BK")).isEmpty)
+        // The event deleted from the calendar: the shift changed by hand stays.
+        assertTrue(store.import().isEmpty)
+        assertEquals(listOf(kept), store.live())
+    }
+
+    @Test
+    fun `a shift changed by hand in this calendar is neither updated, doubled nor removed by it`() {
+        val store = Store()
+        store.import(event("e1", today, "18:00", "01:30", "BK"), event("e2", today.plusDays(1), "08:00", "16:00", "BK"))
+        val mine = store.live().first { it.date == today }
+        store.editByHand(mine.id) { it.copy(end = LocalTime.of(1, 0)) }
+        val edited = store.live().first { it.id == mine.id }
+        assertEquals("gcal-off:$cal:e1", edited.externalUid)
+
+        assertTrue(store.import(event("e1", today, "18:00", "01:30", "BK"), event("e2", today.plusDays(1), "08:00", "16:00", "BK")).isEmpty)
+        assertTrue(store.import(event("e1", today, "19:00", "01:30", "BK"), event("e2", today.plusDays(1), "08:00", "16:00", "BK")).isEmpty)
+        // Both events deleted from the calendar: the one not changed by hand goes, the user's stays.
+        assertEquals(1, store.import().removed.size)
+        assertEquals(listOf(edited), store.live())
+    }
+
+    @Test
+    fun `a shift deleted by hand stays deleted when its event changes or comes again`() {
+        val store = Store()
+        store.import(event("e1", today, "18:00", "01:30", "BK"))
+        store.deleteByHand(store.live().single().id)
+
+        assertTrue(store.import(event("e1", today, "18:00", "01:30", "BK")).isEmpty)
+        assertTrue(store.import(event("e1", today, "17:00", "02:00", "BK")).isEmpty)
+        assertTrue(store.live().isEmpty())
+        assertEquals("gcal-off:$cal:e1", store.shifts.single().shift.externalUid)
+    }
+
+    @Test
+    fun `a linked shift of the calendar before follows the new event at an overlapping time`() {
+        val store = Store()
+        store.import(event("m1", today, "16:00", "01:30", "BK"), calendar = "main")
+        val before = store.live().single()
+
+        val plan = store.import(event("s1", today, "16:00", "02:00", "BK"))
+
+        assertTrue(plan.added.isEmpty())
+        val shift = plan.linked.single()
+        assertEquals(before.id, shift.id)
+        assertEquals(LocalTime.of(2, 0), shift.end)
+        assertEquals("gcal:$cal:s1", shift.externalUid)
+        // And goes when the new event does.
+        assertEquals(listOf(before.id), store.import().removed)
+    }
+
+    @Test
+    fun `a shift at a time apart, or on another day, is not taken for the new event`() {
+        val store = Store()
+        store.import(event("m1", today, "08:00", "12:00", "BK"), event("m2", today.plusDays(1), "18:00", "23:00", "BK"), calendar = "main")
+        store.live().forEach { shift -> store.editByHand(shift.id) { it.copy(note = "moja") } }
+        val mine = store.live()
+
+        // The same day at 14:00 (no overlap with 08:00–12:00) and the next-but-one day.
+        val plan = store.import(event("s1", today, "14:00", "20:00", "BK"), event("s2", today.plusDays(2), "18:00", "23:00", "BK"))
+
+        assertEquals(2, plan.added.size)
+        assertTrue(plan.kept.isEmpty() && plan.linked.isEmpty())
+        assertEquals(mine, store.live().filter { it.note == "moja" })
+    }
+
+    @Test
+    fun `a shift entered by hand is taken only at the same times`() {
+        val store = Store()
+        val mine = store.byHand(Shift(id = 1, jobId = bk.id, date = today, start = LocalTime.of(18, 0), end = LocalTime.of(1, 0), hourlyRateGrosze = 3100)).shift
+
+        val plan = store.import(event("e1", today, "18:00", "01:30", "BK"))
+
+        assertEquals(1, plan.added.size)
+        assertTrue(plan.linked.isEmpty() && plan.kept.isEmpty())
+        assertEquals(mine, store.live().single { it.id == mine.id })
+    }
+
+    @Test
+    fun `doubles made before are left as they are, and one deleted by hand doesn't come back`() {
+        // What an import before this fix left: the user's 18:00–01:00 from the main calendar, and the event again.
+        val store = Store()
+        store.import(event("m1", today, "18:00", "01:30", "BK"), calendar = "main")
+        val mine = store.live().single()
+        store.editByHand(mine.id) { it.copy(end = LocalTime.of(1, 0)) }
+        val shifts = store.shifts
+        store.shifts = shifts + StoredShift(mine.copy(id = 50, end = LocalTime.of(1, 30), externalUid = "gcal:$cal:s1"), CalendarLink.syncId(cal, "s1"))
+
+        assertTrue(store.import(event("s1", today, "18:00", "01:30", "BK")).isEmpty)
+        assertEquals(2, store.live().size)
+        // The user deletes the double: it stays deleted, and their own shift stays as it is.
+        store.deleteByHand(50)
+        assertTrue(store.import(event("s1", today, "18:00", "01:30", "BK")).isEmpty)
+        assertEquals(listOf(mine.id), store.live().map { it.id })
+        assertEquals(LocalTime.of(1, 0), store.live().single().end)
+    }
+
+    @Test
+    fun `two phones take over the same shift for the new event`() {
+        // Two shifts changed by hand at the same time on the same day under the main calendar, synced to both
+        // phones, where their local ids differ (and sort the other way round).
+        fun mine(id: Long, syncId: String, key: String) = StoredShift(
+            Shift(id = id, jobId = bk.id, date = today, start = LocalTime.of(18, 0), end = LocalTime.of(1, 0), hourlyRateGrosze = 3100, externalUid = "gcal-off:main:$key"),
+            syncId,
+        )
+        val phoneA = Store(listOf(mine(5, "sync-a", "m1"), mine(6, "sync-b", "m2")))
+        val phoneB = Store(listOf(mine(9, "sync-a", "m1"), mine(3, "sync-b", "m2")))
+
+        val a = phoneA.import(event("s1", today, "18:00", "01:30", "BK"))
+        val b = phoneB.import(event("s1", today, "18:00", "01:30", "BK"))
+
+        fun syncIdOf(store: Store, plan: CalendarImportPlan) = store.shifts.single { it.shift.id == plan.kept.single().id }.syncId
+        assertEquals("sync-a", syncIdOf(phoneA, a))
+        assertEquals("sync-a", syncIdOf(phoneB, b))
+        assertTrue(a.added.isEmpty() && b.added.isEmpty())
+        // The same record with the same link on both: syncing them changes nothing.
+        assertEquals(a.kept.single().externalUid, b.kept.single().externalUid)
+    }
+
+    @Test
+    fun `a shift deleted by hand under the old calendar keeps out only an event at its very times`() {
+        val store = Store()
+        store.import(event("m1", today, "18:00", "01:30", "BK"), calendar = "main")
+        store.deleteByHand(store.live().single().id)
+
+        // Another time that day: maybe a new shift, so it is imported (it can be deleted again), not silently left out.
+        val plan = store.import(event("s1", today, "17:00", "23:00", "BK"))
+
+        assertTrue(plan.kept.isEmpty())
+        assertEquals(1, plan.added.size)
+        assertEquals(LocalTime.of(17, 0), store.live().single().start)
+        // Deleted again in the app, it stays deleted.
+        store.deleteByHand(store.live().single().id)
+        assertTrue(store.import(event("s1", today, "17:00", "23:00", "BK")).isEmpty)
+        assertTrue(store.live().isEmpty())
     }
 }

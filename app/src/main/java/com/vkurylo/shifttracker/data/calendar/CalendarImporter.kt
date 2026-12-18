@@ -112,12 +112,27 @@ class CalendarImporter internal constructor(
             apply(planned, clock.nowMillis())
             planned
         }
-        if (!plan.isEmpty) Log.i(TAG, "Calendar import: ${plan.added.size} added, ${plan.changed.size + plan.linked.size} updated, ${plan.removed.size} removed")
-        val change = if (plan.isEmpty) null else CalendarImportChange(now, plan.added.size, plan.changed.size + plan.linked.size, plan.removed.size)
+        if (!plan.isEmpty) {
+            Log.i(
+                TAG,
+                "Calendar import: ${plan.added.size} added, ${plan.changed.size + plan.linked.size} updated, ${plan.removed.size} removed, " +
+                    "${plan.kept.size} kept as changed by hand",
+            )
+        }
+        // What the user sees change; a shift kept as the user made it only got its new event's key.
+        val updated = plan.changed.size + plan.linked.size
+        val change = if (plan.added.isEmpty() && updated == 0 && plan.removed.isEmpty()) {
+            null
+        } else {
+            CalendarImportChange(now, plan.added.size, updated, plan.removed.size)
+        }
         return CalendarImportRun(CalendarImportStatus(now, skipped = plan.skipped, waiting = waiting), change)
     }
 
-    /** Each change stamped like any local write (newer `updated_at`, waiting to sync). Removals keep their link. */
+    /**
+     * Each change stamped like any local write (newer `updated_at`, waiting to sync), so the other phones and the web
+     * get it. Removals keep their link.
+     */
     private suspend fun apply(plan: CalendarImportPlan, now: Long) {
         if (plan.isEmpty) return
         val dao = db.shiftDao()
@@ -125,6 +140,11 @@ class CalendarImporter internal constructor(
             val existing = if (shift.id != 0L) dao.getAny(shift.id) else CalendarLink.syncIdOf(shift.externalUid)?.let { dao.getBySyncId(it) }
             val syncId = existing?.syncId ?: CalendarLink.syncIdOf(shift.externalUid) ?: continue
             dao.upsert(shift.toEntity().copy(id = existing?.id ?: 0, syncId = syncId).stamped(existing, now))
+        }
+        // Kept as the user made it, under the new calendar's event: only the link changes, a tombstone stays deleted.
+        for (shift in plan.kept) {
+            val existing = dao.getAny(shift.id) ?: continue
+            dao.upsert(existing.copy(externalUid = shift.externalUid).stamped(existing, now).copy(deleted = existing.deleted))
         }
         for (id in plan.removed) dao.markDeleted(id, now)
         ParentChildRule.enforce(db.jobDao())
