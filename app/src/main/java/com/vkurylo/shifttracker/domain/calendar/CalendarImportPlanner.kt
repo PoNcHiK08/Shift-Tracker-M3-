@@ -8,6 +8,7 @@ import com.vkurylo.shifttracker.domain.model.withRates
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -27,8 +28,10 @@ data class StoredShift(val shift: Shift, val syncId: String, val deleted: Boolea
 
 /**
  * What one import changes. [added] are new shifts (id 0) and shifts the calendar brings back (a tombstone's id);
- * [changed] got a new day, time or job; [linked] are shifts entered by hand that now follow an event; [removed]
- * are the ids of shifts whose event is gone. Nothing else is written.
+ * [changed] got a new day, time or job; [linked] are shifts entered by hand, or from a calendar chosen before, that
+ * now follow an event; [kept] are shifts changed or deleted by hand under a calendar chosen before that now hold the
+ * chosen calendar's event, still detached: only their link is written, a deleted one stays deleted. [removed] are the
+ * ids of shifts whose event is gone. Nothing else is written.
  */
 data class CalendarImportPlan(
     val added: List<Shift> = emptyList(),
@@ -37,8 +40,9 @@ data class CalendarImportPlan(
     val removed: List<Long> = emptyList(),
     /** Events that can't be a shift: all-day, no time or longer than 24 hours, or no job for them. */
     val skipped: Int = 0,
+    val kept: List<Shift> = emptyList(),
 ) {
-    val writes: Int get() = added.size + changed.size + linked.size + removed.size
+    val writes: Int get() = added.size + changed.size + linked.size + removed.size + kept.size
     val isEmpty: Boolean get() = writes == 0
 }
 
@@ -54,13 +58,17 @@ data class CalendarImportPlan(
  *   brings that job's current rates; the break is kept, cut down if it no longer fits), a deleted event deletes it.
  *   Its note, rates and break are otherwise the user's.
  * - A shift entered by hand (or from a .ics file) is never changed, except that one with the same day, start and
- *   end as an event that has no shift yet is linked to it instead of getting a duplicate. So is a shift from a
- *   calendar chosen before (also one changed by hand there): after switching calendars, the new one's events take
- *   over the shifts at their times. One that calendar's import removed because its event was moved out of it comes
- *   back as the same record.
+ *   end as an event that has no shift yet is linked to it instead of getting a duplicate.
+ * - After switching calendars, the new calendar's events (copies or moved ones, with new ids) take over the shifts of
+ *   the calendar chosen before on the same day at a time that overlaps theirs, instead of doubling them: one still
+ *   linked follows the new event from then on; one changed by hand there stays as the user made it and only holds
+ *   the new event, detached, so it is neither updated nor doubled; one deleted by hand there at the event's very times
+ *   stays deleted and keeps the new event out. One that the old calendar's import removed because its event was moved out of it comes back
+ *   as the same record.
  *   (Phones of one account with import on should choose the same calendar: two calendars would take such shifts
  *   from each other.)
- * - A detached shift (changed or deleted by hand) keeps its event from ever being imported again.
+ * - A detached shift (changed or deleted by hand) keeps its event from ever being imported again, and is never
+ *   updated or removed by the calendar: the user's version wins.
  * - Two linked shifts for one event (two phones imported it before syncing) become one, chosen the same way on
  *   every phone; the others are removed.
  * - Running it again with nothing changed in the calendar changes nothing.
@@ -108,20 +116,30 @@ object CalendarImportPlanner {
         val byKey = stored
             .mapNotNull { s -> CalendarLink.parse(s.shift.externalUid)?.takeIf { it.calendarKey == calendarKey }?.let { it to s } }
             .groupBy({ it.first.eventKey }, { LinkedShift(it.second, it.first.detached) })
-        // Shifts not tied to this calendar: entered by hand, from a .ics file, or from a calendar picked before. One with
-        // the same day and times as an event is linked to it instead of doubled, so switching to another calendar
-        // (e.g. from the main one to "Shifts", with the events moved or copied there) keeps the shifts there are.
-        val byHand = stored.filter { !it.deleted && CalendarLink.parse(it.shift.externalUid)?.calendarKey != calendarKey }
-        // Removed by an import of a calendar chosen before because their events left it: moved to the new calendar
-        // before it was chosen here. Such a shift comes back as the same record (never one deleted by hand).
-        val leftBefore = stored.filter { s ->
-            s.deleted && CalendarLink.parse(s.shift.externalUid)?.let { !it.detached && it.calendarKey != calendarKey } == true
+        // Shifts that may already be an event that has none in this calendar yet, the first kind that has one first.
+        // Those of a calendar chosen before (e.g. the main one, before "Shifts" with the events moved or copied there)
+        // count at a time that overlaps the event's; those entered by hand or from a .ics file only at the same times.
+        val previous = stored.mapNotNull { s ->
+            CalendarLink.parse(s.shift.externalUid)?.takeIf { it.calendarKey != calendarKey }?.let { s to it.detached }
         }
-        val usedByHand = HashSet<Long>()
+        val takeOver = listOf(
+            // Changed by hand there: the user's version, kept as it is.
+            TakeOver.KEEP to previous.filter { (s, detached) -> detached && !s.deleted }.map { it.first },
+            // Still linked there: follows the new event.
+            TakeOver.LINK to previous.filter { (s, detached) -> !detached && !s.deleted }.map { it.first },
+            TakeOver.LINK_SAME_TIME to stored.filter { !it.deleted && CalendarLink.parse(it.shift.externalUid) == null },
+            // Deleted by hand there: stays deleted. Only at the same times: an event at another time may be a new
+            // shift, better imported (and deleted again) than silently left out.
+            TakeOver.KEEP_DELETED to previous.filter { (s, detached) -> detached && s.deleted }.map { it.first },
+            // Removed by that calendar's import because its event left it (moved here): comes back as the same record.
+            TakeOver.BRING_BACK to previous.filter { (s, detached) -> !detached && s.deleted }.map { it.first },
+        )
+        val taken = HashSet<Long>()
 
         val added = mutableListOf<Shift>()
         val changed = mutableListOf<Shift>()
         val linked = mutableListOf<Shift>()
+        val kept = mutableListOf<Shift>()
         val removed = mutableListOf<Long>()
 
         for ((key, event) in wanted) {
@@ -144,16 +162,15 @@ object CalendarImportPlanner {
                 added += tombstone.stored.shift.following(event)
                 continue
             }
-            val match = sameTime(byHand, event, usedByHand)
-            if (match != null) {
-                usedByHand += match.shift.id
-                linked += match.shift.following(event)
-                continue
-            }
-            val moved = sameTime(leftBefore, event, usedByHand)
-            if (moved != null) {
-                usedByHand += moved.shift.id
-                added += moved.shift.following(event)
+            val found = takeOver.firstNotNullOfOrNull { (how, candidates) -> sameShift(candidates, event, how, taken)?.let { how to it } }
+            if (found != null) {
+                val (how, shift) = found
+                taken += shift.shift.id
+                when (how) {
+                    TakeOver.KEEP, TakeOver.KEEP_DELETED -> kept += shift.shift.copy(externalUid = CalendarLink.detach(event.link))
+                    TakeOver.LINK, TakeOver.LINK_SAME_TIME -> linked += shift.shift.following(event)
+                    TakeOver.BRING_BACK -> added += shift.shift.following(event)
+                }
                 continue
             }
             added += Shift(
@@ -174,14 +191,49 @@ object CalendarImportPlanner {
                 .forEach { removed += it.stored.shift.id }
         }
 
-        return CalendarImportPlan(added, changed, linked, removed.distinct(), skipped)
+        return CalendarImportPlan(added, changed, linked, removed.distinct(), skipped, kept)
     }
 
-    /** The shift of [candidates] at [event]'s day and times, preferably of its job, not taken yet. */
-    private fun sameTime(candidates: List<StoredShift>, event: Wanted, taken: Set<Long>): StoredShift? =
-        candidates
-            .filter { it.shift.id !in taken && it.shift.date == event.date && it.shift.start == event.start && it.shift.end == event.end }
-            .minWithOrNull(compareBy<StoredShift>({ it.shift.jobId != event.job.id }, { it.shift.id }))
+    /**
+     * How a shift that is already an event (see [plan]) becomes its shift: [KEEP] and [KEEP_DELETED] only take the
+     * event's key, still detached; [LINK] and [LINK_SAME_TIME] follow the event from then on; [BRING_BACK] is a
+     * tombstone brought back. [sameTimeOnly]: only a shift at the event's very times, not one that merely overlaps.
+     */
+    private enum class TakeOver(val sameTimeOnly: Boolean = false) {
+        KEEP,
+        KEEP_DELETED(sameTimeOnly = true),
+        LINK,
+        LINK_SAME_TIME(sameTimeOnly = true),
+        BRING_BACK,
+    }
+
+    /**
+     * The shift of [candidates] that is [event]: on its day, at the same times or (unless [how] wants the same
+     * times) at a time that overlaps; of those, the same times first, then the event's job, then the longest overlap,
+     * then the lowest sync id, so every phone picks the same one.
+     */
+    private fun sameShift(candidates: List<StoredShift>, event: Wanted, how: TakeOver, taken: Set<Long>): StoredShift? {
+        val (eventStart, eventEnd) = span(event.date, event.start, event.end)
+        return candidates
+            .filter { it.shift.id !in taken && it.shift.date == event.date }
+            .map { it to overlapMinutes(span(it.shift.date, it.shift.start, it.shift.end), eventStart to eventEnd) }
+            .filter { (s, overlap) -> if (how.sameTimeOnly) s.shift.start == event.start && s.shift.end == event.end else overlap > 0 }
+            .minWithOrNull(
+                compareBy<Pair<StoredShift, Long>>(
+                    { (s, _) -> s.shift.start != event.start || s.shift.end != event.end },
+                    { (s, _) -> s.shift.jobId != event.job.id },
+                    { (_, overlap) -> -overlap },
+                    { (s, _) -> s.syncId },
+                ),
+            )?.first
+    }
+
+    /** From start to end, on the next day when the end isn't after the start (as events and shifts are read). */
+    private fun span(date: LocalDate, start: LocalTime, end: LocalTime): Pair<LocalDateTime, LocalDateTime> =
+        date.atTime(start) to (if (end > start) date else date.plusDays(1)).atTime(end)
+
+    private fun overlapMinutes(a: Pair<LocalDateTime, LocalDateTime>, b: Pair<LocalDateTime, LocalDateTime>): Long =
+        Duration.between(maxOf(a.first, b.first), minOf(a.second, b.second)).toMinutes().coerceAtLeast(0)
 
     private class Wanted(val link: String, val syncId: String, val date: LocalDate, val start: LocalTime, val end: LocalTime, val job: Job)
 

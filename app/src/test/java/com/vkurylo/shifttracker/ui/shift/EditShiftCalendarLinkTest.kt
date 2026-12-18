@@ -59,6 +59,7 @@ class EditShiftCalendarLinkTest {
     private lateinit var shifts: RoomShiftRepository
     private lateinit var jobs: RoomJobRepository
     private lateinit var importer: CalendarImporter
+    private lateinit var prefs: CalendarImportPreferences
     private var bk = 0L
 
     @Before
@@ -67,7 +68,7 @@ class EditShiftCalendarLinkTest {
         db = Room.inMemoryDatabaseBuilder(context, ShiftDatabase::class.java).allowMainThreadQueries().build()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val file = File.createTempFile("calendar_import", ".preferences_pb").also { it.delete() }
-        val prefs = CalendarImportPreferences(PreferenceDataStoreFactory.create(scope = scope) { file })
+        prefs = CalendarImportPreferences(PreferenceDataStoreFactory.create(scope = scope) { file })
         val clock = WallClock { now }
         val details = JobDetailsSource(db.paySettingsDao())
         jobs = RoomJobRepository(db, db.jobDao(), db.paySettingsDao(), details, clock)
@@ -85,9 +86,9 @@ class EditShiftCalendarLinkTest {
 
     private fun millis(date: LocalDate, time: String) = LocalDateTime.of(date, LocalTime.parse(time)).atZone(zone).toInstant().toEpochMilli()
 
-    private fun event(start: String, end: String) = EventOccurrence(
+    private fun event(start: String, end: String, remoteId: String = "evt1") = EventOccurrence(
         eventId = 1,
-        remoteId = "evt1",
+        remoteId = remoteId,
         recurring = false,
         title = "BK",
         beginMillis = millis(today, start),
@@ -194,5 +195,58 @@ class EditShiftCalendarLinkTest {
         vm.save()
         idle { stored(id)?.note == "x" }
         assertNull(stored(id)!!.externalUid)
+    }
+
+    /** "Shifts" chosen after the main calendar, with the event copied there (a new event id). */
+    private fun switchToShifts(start: String, end: String): List<Shift> = runBlocking {
+        val shiftsCalendar = calendar.copy(id = 8, name = "Shifts", remoteId = "shifts@group.calendar.google.com")
+        source.calendars = listOf(calendar, shiftsCalendar)
+        prefs.update { it.copy(calendarId = shiftsCalendar.id) }
+        source.occurrences = listOf(event(start, end, remoteId = "evt-copy"))
+        now += 60_000
+        importer.run()
+        shifts.getAllShifts()
+    }
+
+    @Test
+    fun editedInTheEditorThenCalendarsSwitchedItIsKeptAndNotDoubled() = runBlocking {
+        val imported = importEvent("18:00", "01:30")
+        val vm = editor(imported.id)
+        vm.setEnd(LocalTime.of(1, 0))
+        vm.save()
+        idle { stored(imported.id)?.end == LocalTime.of(1, 0) }
+
+        val after = switchToShifts("18:00", "01:30")
+
+        // One shift, the user's 18:00–01:00, now holding the new calendar's event and still detached.
+        val kept = after.single()
+        assertEquals(imported.id, kept.id)
+        assertEquals(LocalTime.of(18, 0) to LocalTime.of(1, 0), kept.start to kept.end)
+        val link = CalendarLink.parse(kept.externalUid)!!
+        assertTrue(link.detached)
+        assertEquals(CalendarLink.storedEventKey("evt-copy"), link.eventKey)
+        // Waiting to sync, so the other phones and the web get the new link.
+        assertTrue(db.shiftDao().getAny(kept.id)!!.dirty)
+        // Imported again, and with the event changed: still the user's one shift.
+        importer.run()
+        source.occurrences = listOf(event("17:00", "02:00", remoteId = "evt-copy"))
+        importer.run()
+        assertEquals(listOf(kept), shifts.getAllShifts())
+    }
+
+    @Test
+    fun deletedInTheEditorThenCalendarsSwitchedItStaysDeleted() = runBlocking {
+        val imported = importEvent("18:00", "01:30")
+        val vm = editor(imported.id)
+        vm.delete()
+        idle { stored(imported.id) == null }
+
+        assertTrue(switchToShifts("18:00", "01:30").isEmpty())
+        val tombstone = db.shiftDao().getAny(imported.id)!!
+        assertTrue(tombstone.deleted)
+        assertTrue(tombstone.dirty)
+        assertEquals(CalendarLink.storedEventKey("evt-copy"), CalendarLink.parse(tombstone.externalUid)!!.eventKey)
+        // No other record: the event wasn't imported again.
+        assertEquals(listOf(imported.id), db.shiftDao().calendarImportCandidates(Long.MIN_VALUE, Long.MAX_VALUE).map { it.shift.id })
     }
 }
