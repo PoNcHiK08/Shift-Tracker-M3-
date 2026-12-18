@@ -26,6 +26,12 @@ class CalendarImportController @Inject constructor(
 
     suspend fun calendars(): List<DeviceCalendar> = source.calendars()
 
+    /** The calendar list's refresh button: the phone's calendar accounts are asked to sync. */
+    suspend fun requestCalendarSync(): Int = source.requestSync()
+
+    /** While collected: each change to the phone's calendars. */
+    fun calendarChanges(): Flow<Unit> = source.calendarChanges()
+
     /** At app start: the background jobs are queued again if import is on (WorkManager may have lost them). */
     fun start() {
         scope.launch { if (prefs.current().enabled) scheduler.start() }

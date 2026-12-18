@@ -1,6 +1,9 @@
 package com.vkurylo.shifttracker.data.calendar
 
+import android.accounts.Account
 import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -12,7 +15,14 @@ import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +31,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
 
 /** Reading the phone's calendar provider: which columns, which rows, and what they become. */
 @RunWith(AndroidJUnit4::class)
@@ -61,12 +73,13 @@ class AndroidCalendarSourceTest {
 
     private var granted = true
     private lateinit var source: AndroidCalendarSource
+    private val resolver: ContentResolver get() = ApplicationProvider.getApplicationContext<Context>().contentResolver
 
     @Before
     fun setUp() {
         Robolectric.setupContentProvider(FakeCalendarProvider::class.java, CalendarContract.AUTHORITY)
         queries.clear()
-        source = AndroidCalendarSource(ApplicationProvider.getApplicationContext<Context>().contentResolver) { granted }
+        source = AndroidCalendarSource(resolver) { granted }
         calendars = listOf(
             calendarRow(1, "Zmiany", "me@gmail.com", "com.google", syncId = "abc@group.calendar.google.com"),
             calendarRow(2, "Moje", "me@gmail.com", "com.google", syncId = null, owner = "me@gmail.com"),
@@ -96,7 +109,16 @@ class AndroidCalendarSourceTest {
         )
     }
 
-    private fun calendarRow(id: Long, name: String, account: String, type: String, syncId: String?, owner: String? = null) = mapOf(
+    private fun calendarRow(
+        id: Long,
+        name: String,
+        account: String,
+        type: String,
+        syncId: String?,
+        owner: String? = null,
+        visible: Int = 1,
+        syncEvents: Int = 1,
+    ) = mapOf(
         Calendars._ID to id,
         Calendars.CALENDAR_DISPLAY_NAME to name,
         Calendars.ACCOUNT_NAME to account,
@@ -105,6 +127,8 @@ class AndroidCalendarSourceTest {
         Calendars._SYNC_ID to syncId,
         Calendars.OWNER_ACCOUNT to owner,
         Calendars.NAME to null,
+        Calendars.VISIBLE to visible,
+        Calendars.SYNC_EVENTS to syncEvents,
     )
 
     private fun instanceRow(eventId: Long, calendarId: Long, begin: Long, end: Long, title: String, status: Int = Events.STATUS_CONFIRMED, allDay: Int = 0) = mapOf(
@@ -155,9 +179,59 @@ class AndroidCalendarSourceTest {
     }
 
     @Test
+    fun everyCalendarIsReadAfreshEachTimeWithoutAFilter() = runBlocking {
+        assertEquals(4, source.calendars().size)
+        // Made on the web, synced since: hidden in Google Calendar and its events not synced yet, it is listed all the same.
+        calendars = calendars + calendarRow(5, "Shifts", "me@gmail.com", "com.google", syncId = "shifts@group.calendar.google.com", visible = 0, syncEvents = 0)
+
+        val again = source.calendars()
+
+        assertTrue(again.any { it.name == "Shifts" && it.remoteId == "shifts@group.calendar.google.com" })
+        // Two reads, two queries, neither with a selection.
+        assertEquals(listOf("calendars|null|null", "calendars|null|null"), queries)
+    }
+
+    @Test
+    fun aSyncIsAskedForEachCalendarAccountOnce() = runBlocking {
+        val asked = source.requestSync()
+
+        assertEquals(2, asked)
+        for (account in listOf(Account("me@gmail.com", "com.google"), Account("work@example.com", "com.android.exchange"))) {
+            val status = ShadowContentResolver.getStatus(account, CalendarContract.AUTHORITY)
+            assertEquals(account.name, 1, status.syncRequests)
+            assertTrue(status.syncExtras.getBoolean(ContentResolver.SYNC_EXTRAS_MANUAL))
+            assertTrue(status.syncExtras.getBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED))
+        }
+        // A calendar only on this phone has nothing to sync.
+        assertEquals(null, ShadowContentResolver.getStatus(Account("Phone", CalendarContract.ACCOUNT_TYPE_LOCAL), CalendarContract.AUTHORITY))
+    }
+
+    @Test
+    fun changesToThePhonesCalendarsAreFollowedWhileWatched() = runBlocking {
+        val changes = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { source.calendarChanges().take(2).toList() } }
+        yield()
+        assertEquals(1, shadowOf(resolver).getContentObservers(Calendars.CONTENT_URI).size)
+
+        resolver.notifyChange(Calendars.CONTENT_URI, null)
+        yield()
+        // A change to one calendar counts too.
+        resolver.notifyChange(ContentUris.withAppendedId(Calendars.CONTENT_URI, 5), null)
+
+        assertEquals(2, changes.await().size)
+        // No longer watched: the observer is gone.
+        assertTrue(shadowOf(resolver).getContentObservers(Calendars.CONTENT_URI).isEmpty())
+    }
+
+    @Test
     fun withoutPermissionNothingIsRead() = runBlocking {
         granted = false
 
+        assertEquals(0, source.requestSync())
+        assertEquals(null, ShadowContentResolver.getStatus(Account("me@gmail.com", "com.google"), CalendarContract.AUTHORITY))
+        val change = async(start = CoroutineStart.UNDISPATCHED) { source.calendarChanges().first() }
+        yield()
+        assertTrue("not watched", shadowOf(resolver).getContentObservers(Calendars.CONTENT_URI).isEmpty())
+        change.cancel()
         assertTrue(source.calendars().isEmpty())
         try {
             source.occurrences(1, 0, 20_000)

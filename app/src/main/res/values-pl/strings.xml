@@ -321,6 +321,8 @@
     <string name="calendar_import_calendar">Kalendarz ze zmianami</string>
     <string name="calendar_import_choose_calendar">Wybierz kalendarz</string>
     <string name="calendar_import_no_calendars">W telefonie nie ma kalendarzy. Dodaj konto Google lub kalendarz w ustawieniach telefonu.</string>
+    <string name="calendar_import_refresh_calendars">Odśwież listę kalendarzy</string>
+    <string name="calendar_import_calendar_sync_hint">Nowego kalendarza jeszcze nie ma? Pojawi się tu sam, gdy Kalendarz Google zsynchronizuje go z telefonem. Przycisk u góry prosi o synchronizację teraz.</string>
     <string name="calendar_import_default_job">Domyślna praca</string>
     <string name="calendar_import_default_job_summary">%1$s — dla wydarzeń bez nazwy pracy</string>
     <string name="calendar_import_default_job_hint">Jeśli w tytule wydarzenia nie ma nazwy żadnej pracy, zmiana trafi tutaj.</string>

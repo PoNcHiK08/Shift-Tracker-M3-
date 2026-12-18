@@ -321,6 +321,8 @@
     <string name="calendar_import_calendar">Shifts calendar</string>
     <string name="calendar_import_choose_calendar">Choose a calendar</string>
     <string name="calendar_import_no_calendars">There are no calendars on this phone. Add a Google account or a calendar in the phone\'s settings.</string>
+    <string name="calendar_import_refresh_calendars">Refresh the calendar list</string>
+    <string name="calendar_import_calendar_sync_hint">New calendar not here yet? It shows up by itself once Google Calendar syncs it to this phone. The button above asks for a sync now.</string>
     <string name="calendar_import_default_job">Default job</string>
     <string name="calendar_import_default_job_summary">%1$s, for events without a job name</string>
     <string name="calendar_import_default_job_hint">If an event\'s title names no job, the shift goes here.</string>
