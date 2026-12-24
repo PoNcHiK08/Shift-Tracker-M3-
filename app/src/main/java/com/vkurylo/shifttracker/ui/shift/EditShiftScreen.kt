@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,12 +55,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkurylo.shifttracker.R
+import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.ui.components.EmptyState
 import com.vkurylo.shifttracker.ui.components.textLengthSupport
 import com.vkurylo.shifttracker.ui.components.ExpressiveFilterPill
@@ -80,6 +85,7 @@ import com.vkurylo.shifttracker.ui.util.LocalEarningsDisplay
 import com.vkurylo.shifttracker.ui.util.currentLocale
 import com.vkurylo.shifttracker.ui.util.rateLabel
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 private val BreakPresets = listOf(0, 15, 30, 45, 60)
@@ -218,6 +224,7 @@ fun EditShiftScreen(
                     supporting = if (state.isOvernight) stringResource(R.string.ends_next_day) else null,
                 )
             }
+            OverlapWarning(state.overlaps, state.date)
 
             Spacer(Modifier.height(16.dp))
             FieldLabel(stringResource(R.string.unpaid_break))
@@ -358,6 +365,40 @@ private fun CalendarLinkedHint() {
         )
     }
 }
+
+/** Under the times: which stored shifts share time with this one. It doesn't stop Save, two jobs at once can be right. */
+@Composable
+private fun OverlapWarning(overlaps: List<ShiftWithJob>, date: LocalDate) {
+    if (overlaps.isEmpty()) return
+    val locale = currentLocale()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag(OVERLAP_WARNING).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Filled.WarningAmber, contentDescription = null)
+            Column {
+                Text(
+                    stringResource(if (overlaps.size == 1) R.string.shift_overlap_one else R.string.shift_overlap_many),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                overlaps.forEach { (shift, job) ->
+                    val times = "${Formatters.time(shift.start)}–${Formatters.time(shift.end)}"
+                    // The day only when it isn't this shift's: one that runs past midnight, before or after it.
+                    val day = if (shift.date != date) Formatters.shortDate(shift.date, locale) else null
+                    Text(listOfNotNull(job.name, day, times).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(stringResource(R.string.shift_overlap_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+const val OVERLAP_WARNING = "overlapWarning"
 
 const val CALENDAR_LINKED_HINT = "calendarLinkedHint"
 

@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { overlappingShifts } from '../domain/calc';
 import { dateString, parseDate, type EpochDay } from '../domain/dates';
 import type { ShiftRecord } from '../data/documents';
 import { newSyncId } from '../edit/documents';
@@ -17,7 +18,7 @@ import {
 } from '../edit/forms';
 import { isLinked } from '../edit/calendar-link';
 import { limitInput } from '../edit/money-input';
-import { cssColor, money, rate, time } from '../ui/format';
+import { cssColor, money, rate, shortDate, time } from '../ui/format';
 import { icon } from '../ui/icons';
 import { modeTag } from '../screens/calendar';
 import { jobRatesLabel } from '../screens/jobs';
@@ -38,8 +39,12 @@ const minuteOf = (value: string): number | null => {
  */
 @customElement('st-shift-editor')
 export class ShiftEditor extends EditorBase<ShiftForm> {
+  /** The id a new shift is saved under: once written it is among the stored ones, and must not warn about itself. */
+  private newId = '';
+
   /** A new shift on [date]. */
   openNew(date: EpochDay) {
+    this.newId = newSyncId();
     void this.openWith(newShiftForm(this.jobs, date), null);
   }
 
@@ -60,7 +65,7 @@ export class ShiftEditor extends EditorBase<ShiftForm> {
     void this.commit(
       record
         ? { kind: 'update', collection: 'shifts', id: record.id, values, base: record.updatedAt }
-        : { kind: 'create', collection: 'shifts', id: newSyncId(), values },
+        : { kind: 'create', collection: 'shifts', id: this.newId, values },
       t.t('shift_saved'),
     );
   }
@@ -68,6 +73,24 @@ export class ShiftEditor extends EditorBase<ShiftForm> {
   private deleteShift() {
     const record = this.record as ShiftRecord;
     void this.commit({ kind: 'delete', collection: 'shifts', id: record.id, base: record.updatedAt }, this.strings.t('shift_deleted'), true);
+  }
+
+  /** Which stored shifts share time with this one. A warning only: two jobs at once can be right. */
+  private overlapWarning(form: ShiftForm) {
+    const t = this.strings;
+    const overlaps = overlappingShifts(form.date, form.start, form.end, this.record?.id ?? this.newId, this.store?.state.view.shifts ?? []);
+    if (overlaps.length === 0) return nothing;
+    return html`<div class="overlap-warning" data-testid="overlap-warning">
+      ${icon('warningAmber')}
+      <div>
+        <p class="title-small">${t.t(overlaps.length === 1 ? 'shift_overlap_one' : 'shift_overlap_many')}</p>
+        ${overlaps.map(({ shift, job }) => {
+          const day = shift.date === form.date ? [] : [shortDate(shift.date, t.locale)];
+          return html`<p class="body-medium">${[job.name, ...day, `${time(shift.start)}–${time(shift.end)}`].join(' · ')}</p>`;
+        })}
+        <p class="body-small">${t.t('shift_overlap_hint')}</p>
+      </div>
+    </div>`;
   }
 
   private earningsCard(form: ShiftForm) {
@@ -160,6 +183,8 @@ export class ShiftEditor extends EditorBase<ShiftForm> {
           ${check.overnight ? html`<span class="field-support" data-testid="ends-next-day">${t.t('ends_next_day')}</span>` : nothing}
         </label>
       </div>
+
+      <div role="status">${this.overlapWarning(form)}</div>
 
       <span class="field-label label-large">${t.t('unpaid_break')}</span>
       <div class="choice-group break-presets" role="radiogroup" aria-label=${t.t('unpaid_break')}>

@@ -82,6 +82,22 @@ afterEach(() => {
 });
 
 describe('adding a shift', () => {
+  test('at the time of another shift: the editor names it, and Save still works', async () => {
+    const { app, store, writes } = await mount();
+    const other = store.state.view.shifts.find((s) => s.shift.date === DAY13)!;
+    const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    await click(app, '[data-testid="add-shift"]');
+    // Ends just as the other starts: nothing to say.
+    await setInput(app, 'shift-start', clock(other.shift.start - 60));
+    await setInput(app, 'shift-end', clock(other.shift.start));
+    expect(byId(app, 'overlap-warning')).toBeNull();
+    await setInput(app, 'shift-end', clock(other.shift.start + 1));
+    expect(text(byId(app, 'overlap-warning'))).toContain(`${other.job.name} · ${clock(other.shift.start)}–${clock(other.shift.end)}`);
+    await click(app, '[data-testid="editor-save"]');
+    expect(editorOpen(app)).toBe(false);
+    expect(writes).toHaveLength(1);
+  });
+
   test('on the selected day: the live earnings card, Save, the day updates at once with the app’s figures', async () => {
     const { app, store, writes } = await mount();
     const before = dayCards(app).length;

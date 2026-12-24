@@ -167,6 +167,9 @@
     <string name="apply_rate_undo_failed">Nie udało się cofnąć zmiany stawki.</string>
     <string name="error_job_required">Wybierz pracę</string>
     <string name="error_break_too_long">Przerwa jest dłuższa niż zmiana</string>
+    <string name="shift_overlap_one">O tej porze jest już zmiana</string>
+    <string name="shift_overlap_many">O tej porze są już inne zmiany</string>
+    <string name="shift_overlap_hint">Możesz ją zapisać, ale wspólny czas policzy się podwójnie.</string>
     <string name="delete_shift">Usuń zmianę</string>
     <string name="delete_shift_title">Usunąć tę zmianę?</string>
     <string name="delete_shift_message">Jej godziny i zarobki znikną z podsumowań.</string>

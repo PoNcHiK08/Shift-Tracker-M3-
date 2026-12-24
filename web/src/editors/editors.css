@@ -49,6 +49,19 @@ dialog.editor::backdrop { background: rgb(0 0 0 / 0.32); }
 /* Above a shift imported from the phone's calendar: changing it here detaches it (as in the app). */
 .calendar-linked { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; color: var(--md-sys-color-on-surface-variant); }
 .calendar-linked svg { flex: none; }
+.overlap-warning {
+  display: flex;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 16px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.overlap-warning md-icon { flex: none; }
+.overlap-warning p { margin: 0; }
+.overlap-warning .title-small { margin-bottom: 2px; }
+.overlap-warning .body-small { margin-top: 4px; }
 .input-row {
   display: flex;
   align-items: center;

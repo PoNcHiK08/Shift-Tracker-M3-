@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.vkurylo.shifttracker.di.ApplicationScope
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
+import com.vkurylo.shifttracker.domain.calc.ShiftOverlap
 import com.vkurylo.shifttracker.domain.calendar.CalendarLink
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.EarningsMode
@@ -13,6 +14,7 @@ import com.vkurylo.shifttracker.domain.model.Job
 import com.vkurylo.shifttracker.domain.model.payFor
 import com.vkurylo.shifttracker.domain.model.Shift
 import com.vkurylo.shifttracker.domain.model.ShiftPay
+import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.domain.model.TimedRate
 import com.vkurylo.shifttracker.domain.model.currentRates
 import com.vkurylo.shifttracker.domain.model.paysHourly
@@ -21,11 +23,16 @@ import com.vkurylo.shifttracker.domain.repository.ShiftRepository
 import com.vkurylo.shifttracker.ui.navigation.EditShiftRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,7 +66,12 @@ data class EditShiftUiState(
     val timesSetByUser: Boolean = false,
     /** Imported from the phone's calendar and still linked: a new day, time or job set here detaches it (see [CalendarLink.detach]). */
     val fromCalendar: Boolean = false,
+    /** The stored shifts on the days around [date], to say which of them this one overlaps. */
+    val nearby: List<ShiftWithJob> = emptyList(),
 ) {
+    /** Stored shifts that share time with this one: a warning only, both can be right. */
+    val overlaps: List<ShiftWithJob> get() = ShiftOverlap.find(date, start, end, shiftId, nearby)
+
     /** What Save would store, as far as the user can change it. */
     val draft: ShiftDraft
         get() = ShiftDraft(jobId, date, start, end, breakValue?.toString() ?: breakMinutes.trim(), note.trim(), rateGrosze, secondRate)
@@ -119,6 +131,7 @@ sealed interface EditShiftEvent {
     data object Missing : EditShiftEvent
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class EditShiftViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -179,6 +192,7 @@ class EditShiftViewModel @Inject constructor(
             }
             _uiState.value = loaded.pristine()
         }
+        followNearbyShifts()
         // Keep the job list fresh (e.g. after creating a job from this screen).
         viewModelScope.launch {
             jobRepository.observeJobs().collect { jobs ->
@@ -200,6 +214,16 @@ class EditShiftViewModel @Inject constructor(
                 val after = _uiState.value
                 if (after.isNew && !after.loading && after.jobId != before.jobId) followJobTimes(after.jobId)
             }
+        }
+    }
+
+    /** Follows the shifts around the day in the form, for [EditShiftUiState.overlaps]. */
+    private fun followNearbyShifts() {
+        viewModelScope.launch {
+            _uiState.filter { !it.loading }.map { it.date }.distinctUntilChanged()
+                .flatMapLatest { shiftRepository.observeShifts(it.minusDays(ShiftOverlap.DAYS_AROUND), it.plusDays(ShiftOverlap.DAYS_AROUND)) }
+                // Once Save is writing, the new shift itself turns up here: it must not warn about itself.
+                .collect { shifts -> _uiState.update { if (it.saving) it else it.copy(nearby = shifts) } }
         }
     }
 
