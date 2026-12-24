@@ -61,18 +61,20 @@ otherwise English.
   figure mixes received and calculated pay). Hours, shift counts, the average hourly rate, the day panel and dots,
   and **weekly totals stay calculated**. Several payments for a month are summed, so entering only an advance makes
   the month show just that amount until the rest is entered. Delete the payments and the calculated figure is back.
-- **Earned, planned and forecast** — a month's money is split by time, only from what is in the app (shifts entered
-  or imported, bonuses, fixed salaries, received pay; nothing is extrapolated). **Earned**: shifts that have ended
-  (one going on now is still planned), bonuses for a day from that day on, and a fixed salary and whole-month bonuses
-  once the month is over. **Planned**: the rest, worked out exactly like the month totals (each shift's saved rates,
-  the second rate's window, the unpaid break, the real time on the nights the clocks change; an overnight shift
-  belongs to the month it starts in; Gross or Net per the setting). **Forecast** = earned + planned, which is the
-  month's total: time never changes it, only the split. A job-month with received pay counts what arrived, all of it
-  earned, with the Received tag. Currencies are never added together. The calendar's "Earned this month" tile shows
-  what is earned so far, with "Forecast: X" under it in the month in progress and "Planned: X" in a month still to
-  come (the line stays, empty, in a past month, so the strip keeps its height). Summary → Month shows "Planned"
-  (and how many shifts) and "Forecast" under what is earned, and "earned X · planned Y" for each job. The numbers
-  roll like the other totals and move by themselves when a shift ends or a day starts. The widget is unchanged.
+- **Earned, planned and forecast** — a week's, month's and year's money is split by time, only from what is in the app
+  (shifts entered or imported, bonuses, fixed salaries, received pay; nothing is extrapolated). **Earned**: shifts
+  that have ended (one going on now is still planned), bonuses for a day from that day on, and a fixed salary and
+  whole-month bonuses once their month is over. **Planned**: the rest, worked out exactly like the period's totals
+  (each shift's saved rates, the second rate's window, the unpaid break, the real time on the nights the clocks
+  change; an overnight shift belongs to the month it starts in; Gross or Net per the setting). **Forecast** = earned +
+  planned, which is the period's total: time never changes it, only the split. A job-month with received pay counts
+  what arrived, all of it earned, with the Received tag. Currencies are never added together. The calendar's "Monthly
+  earnings" tile shows what is earned so far, with "Forecast: X" under it in the month in progress and "Planned: X" in
+  a month still to come (the line stays, empty, in a past month, so the strip keeps its height); hours and shifts
+  count what is over too, with "of N" (the whole month) under them. Summary shows "Planned" (and how many shifts) and
+  "Forecast" under what is earned, and "earned X · planned Y" for each job; the week's days and the year's months say
+  what of them is still planned. The numbers roll like the other totals and move by themselves when a shift ends or a
+  day starts. The widget is unchanged.
 - **Calendar** — swipeable month grid with colored dots per job. Tapping a day morphs its cell from a circle into an
   M3 Expressive squircle and shows that day in a Bento panel right under the grid (shift/bonus cards, day total,
   "Add shift" / "Bonus"), so you can tap through days without opening and closing a sheet. The month's earnings,
@@ -123,17 +125,18 @@ otherwise English.
   a day are skipped. Each imported shift keeps its event's link (`externalUid` = `gcal:<calendar>:<event>`, from
   Google's own event id, so every phone and the web agree) and a sync id derived from it: importing again adds no
   copy, a new time updates the shift (its break, note and rates stay), a deleted event removes it. A shift entered by
-  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Editing
-  or deleting an imported shift (in the app or on the web) detaches it (`gcal-off:`, the event's id kept): the calendar
-  no longer moves, removes or imports it again, and the detached link syncs to the other phones like any change.
-  Switching to another calendar (e.g. from the main one to "Shifts", events moved or copied there with new ids): its
-  events take over the old calendar's shifts on the same day at an overlapping time instead of doubling them; one
-  still linked follows the new event, one edited by hand stays as the user left it and only takes the new event's id,
-  still detached; one deleted by hand at the event's very times stays deleted and keeps it out (the old calendar's
-  shifts are never removed by the new one). When it imports: at app start and coming back to it (at most once a minute), pull-to-refresh on
-  Calendar and Summary, a WorkManager job with a content-URI trigger on the calendar's events (re-queued after each
-  run), and every 15 minutes as a fallback; events from 30 days ago to 60 days ahead. An import that finds nothing new
-  writes nothing (sync's daily write budget). Turning it off keeps the imported shifts.
+  hand at the same day and times is linked instead of duplicated; shifts entered by hand are never touched. Giving an
+  imported shift another day, time or job, or deleting it (in the app or on the web), detaches it (`gcal-off:`, the
+  event's id kept; another break, note or rate leaves it linked): the calendar no longer moves, removes or imports it
+  again, and the detached link syncs to the other phones like any change. Switching to another calendar (e.g. from the
+  main one to "Shifts", events moved or copied there with new ids): its events take over the old calendar's shifts on
+  the same day at an overlapping time instead of doubling them; one still linked follows the new event, one edited by
+  hand stays as the user left it and only takes the new event's id, still detached; one deleted by hand at the event's
+  very times stays deleted and keeps it out (the old calendar's shifts are never removed by the new one). When it
+  imports: at app start and coming back to it (at most once a minute), pull-to-refresh on Calendar and Summary, a
+  WorkManager job with a content-URI trigger on the calendar's events (re-queued after each run), and every 15 minutes
+  as a fallback; events from 30 days ago to 60 days ahead. An import that finds nothing new writes nothing (sync's
+  daily write budget). Turning it off keeps the imported shifts.
 - **Schedule import** — pick an `.ics` file, choose the job, preview the events (duplicates are detected and unchecked), confirm.
   An imported shift's id comes from its calendar event (UID + date + start, or the time slot when there is no UID), so
   two phones importing the same file get the same shifts, and importing an event again never adds a copy: ticking a

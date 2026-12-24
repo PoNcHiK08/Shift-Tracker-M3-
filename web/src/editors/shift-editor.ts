@@ -96,9 +96,9 @@ export class ShiftEditor extends EditorBase<ShiftForm> {
       ${check.fixedPay
         ? html`<p class="body-medium">${t.t('fixed_salary_shift_hint')}</p>`
         : second === null
-          ? html`<p class="body-medium" data-testid="rate-used">${t.t('rate_used', rate(form.rate, currency, t.locale))}</p>`
-          : html`<p class="body-medium">${t.t('rate_line_base', rate(form.rate, currency, t.locale), hoursMinutes(base))}</p>
-              <p class="body-medium">${t.t('rate_line_second', time(second.from), time(second.to), rate(second.rate, currency, t.locale), hoursMinutes(check.pay.secondRateMinutes))}</p>
+          ? html`<p class="body-medium" data-testid="rate-used">${t.t('rate_used', rate(t, form.rate, currency))}</p>`
+          : html`<p class="body-medium">${t.t('rate_line_base', rate(t, form.rate, currency), hoursMinutes(base))}</p>
+              <p class="body-medium">${t.t('rate_line_second', time(second.from), time(second.to), rate(t, second.rate, currency), hoursMinutes(check.pay.secondRateMinutes))}</p>
               ${breakMinutes > 0 && check.pay.secondRateMinutes > 0 && base > 0 ? html`<p class="body-small faded">${t.t('break_split_hint')}</p>` : nothing}`}
       ${check.rateOutdated && check.job
         ? html`<p class="body-small" data-testid="rate-outdated">${t.t('rate_changed_hint', jobRatesLabel(t, check.job, form.date))}</p>`

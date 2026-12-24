@@ -24,6 +24,9 @@ class FakeRemoteStore : RemoteStore {
     /** False: every call fails as without a network. */
     var reachable = true
 
+    /** This many calls still work, the ones after them fail as without a network; null: no limit. */
+    var callsUntilOffline: Int? = null
+
     /** Runs at the start of the next pushes (while an upload is on its way); set it back to null inside to run once. */
     var duringPush: (suspend () -> Unit)? = null
 
@@ -50,6 +53,7 @@ class FakeRemoteStore : RemoteStore {
         calls += call
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) callsOnMainThread++
         if (!reachable) throw IOException("offline")
+        callsUntilOffline?.let { left -> if (left <= 0) throw IOException("offline") else callsUntilOffline = left - 1 }
     }
 
     override suspend fun readMeta(uid: String): CloudMeta? {

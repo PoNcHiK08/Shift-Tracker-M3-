@@ -22,14 +22,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.vkurylo.shifttracker.domain.model.Amounts
 import com.vkurylo.shifttracker.ui.util.Formatters
 import com.vkurylo.shifttracker.ui.util.currentLocale
+import kotlin.math.roundToInt
 
 /** Money that rolls like a mechanical counter ("drum") whenever the amount changes. */
 @Composable
@@ -62,8 +71,10 @@ fun RollingAmounts(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    /** The currencies' order, where several figures belong together and must read line by line; null: largest first. */
+    order: List<String>? = null,
 ) {
-    val lines = amounts.sortedByValue().ifEmpty { listOf(fallbackCurrency to 0L) }
+    val lines = amounts.lines(order, fallbackCurrency)
     if (lines.size == 1) {
         RollingMoney(grosze = lines[0].second, currency = lines[0].first, style = style, modifier = modifier, color = color)
     } else {
@@ -88,9 +99,11 @@ fun RollingAmountsLabel(
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
+    /** As in [RollingAmounts]. */
+    order: List<String>? = null,
 ) {
     val locale = currentLocale()
-    val lines = amounts.sortedByValue().ifEmpty { listOf(fallbackCurrency to 0L) }
+    val lines = amounts.lines(order, fallbackCurrency)
     Column(modifier) {
         lines.forEachIndexed { index, (code, value) ->
             key(code) {
@@ -104,7 +117,8 @@ fun RollingAmountsLabel(
 /**
  * Text whose digits roll vertically when [value] changes: up when it grows, down when it shrinks,
  * every digit in the same direction like an odometer. Digits use tabular figures so the width
- * doesn't jitter. Screen readers and tests see the whole [text] as one value.
+ * doesn't jitter. Screen readers and tests see the whole [text] as one value. Where it is wider than its place (a big
+ * font, a narrow phone) it shrinks to fit: a cut-off amount would read as another one.
  */
 @Composable
 fun RollingText(
@@ -127,7 +141,7 @@ fun RollingText(
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
 
-    Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }) {
+    Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.shrinkToFitWidth()) {
         // Key slots from the right so units stay in place when the number gets longer.
         text.forEachIndexed { index, char ->
             key(text.length - index) {
@@ -152,6 +166,46 @@ fun RollingText(
                 }
             }
         }
+    }
+}
+
+private fun Amounts.lines(order: List<String>?, fallbackCurrency: String): List<Pair<String, Long>> =
+    (if (order == null) sortedByValue() else inOrder(order).byCurrency.toList()).ifEmpty { listOf(fallbackCurrency to 0L) }
+
+/**
+ * Content wider than the place it gets is drawn smaller, whole, instead of being cut off. Content that fits is left as
+ * it is.
+ */
+internal fun Modifier.shrinkToFitWidth(): Modifier = this then ShrinkToFitWidth
+
+private object ShrinkToFitWidth : LayoutModifier {
+    private fun scale(natural: Int, room: Int) = if (natural > room && natural > 0) room.toFloat() / natural else 1f
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+        val scale = scale(placeable.width, constraints.maxWidth)
+        val width = (placeable.width * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (placeable.height * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(width, height) {
+            if (scale == 1f) {
+                placeable.placeRelative(0, 0)
+            } else {
+                placeable.placeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+            }
+        }
+    }
+
+    /** The height asked for before measuring (equally tall tiles in a row) is the shrunk one too. */
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = shrunkHeight(measurable, width)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = shrunkHeight(measurable, width)
+
+    private fun shrunkHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val natural = measurable.maxIntrinsicWidth(Constraints.Infinity)
+        return (measurable.maxIntrinsicHeight(natural) * scale(natural, width)).roundToInt()
     }
 }
 

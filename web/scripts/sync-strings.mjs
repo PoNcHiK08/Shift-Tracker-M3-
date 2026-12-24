@@ -31,7 +31,7 @@ export const KEYS = [
   'bonus_kind_day', 'bonus_kind_month', 'bonus_month', 'add_month_bonus', 'received_pay_add', 'received_pay_new',
   'received_pay_edit', 'received_pay_amount', 'received_pay_month', 'received_pay_month_hint', 'received_pay_received_on',
   'received_pay_received_on_clear', 'received_pay_note', 'received_pay_saved', 'received_pay_deleted', 'received_pay_sheet_title',
-  'text_length', 'text_too_long', 'pay_type',
+  'text_length', 'text_too_long', 'pay_type', 'per_hour',
   // Calendar import (the app imports; the web only says so and detaches a shift edited here).
   'calendar_import_linked_hint',
 ];

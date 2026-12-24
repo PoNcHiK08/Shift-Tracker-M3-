@@ -124,7 +124,8 @@
       "text_length": "%1$s / %2$s символів",
       "text_too_long": "%1$s / %2$s символів — забагато. Скороти, щоб зберегти.",
       "pay_type": "Оплата",
-      "calendar_import_linked_hint": "Ця зміна з календаря. Якщо змінити її тут, календар більше не оновлюватиме й не видалятиме її."
+      "per_hour": "%1$s/год",
+      "calendar_import_linked_hint": "Ця зміна з календаря. Якщо змінити тут дату, час або роботу, календар більше не оновлюватиме й не видалятиме її. Перерву, нотатку й ставку можна міняти вільно."
     },
     "plurals": {
       "shift_count": {
@@ -143,9 +144,9 @@
   },
   "en": {
     "strings": {
-      "earnings_month": "Earned this month",
-      "earnings_week": "Earned this week",
-      "earnings_year": "Earned this year",
+      "earnings_month": "Monthly earnings",
+      "earnings_week": "Weekly earnings",
+      "earnings_year": "Yearly earnings",
       "hours": "Hours",
       "shifts": "Shifts",
       "average_rate": "Average rate",
@@ -266,7 +267,8 @@
       "text_length": "%1$s / %2$s characters",
       "text_too_long": "%1$s / %2$s characters: too long. Shorten it to save.",
       "pay_type": "Pay",
-      "calendar_import_linked_hint": "This shift comes from the calendar. If you change it here, the calendar will no longer update or remove it."
+      "per_hour": "%1$s/h",
+      "calendar_import_linked_hint": "This shift comes from the calendar. If you change its date, time or job here, the calendar will no longer update or remove it. The break, note and rate are yours to change."
     },
     "plurals": {
       "shift_count": {

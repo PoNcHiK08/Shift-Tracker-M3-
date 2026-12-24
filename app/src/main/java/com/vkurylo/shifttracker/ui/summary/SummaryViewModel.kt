@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkurylo.shifttracker.domain.calc.JobYearReconciliation
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.calc.PayReconciler
 import com.vkurylo.shifttracker.domain.calc.PayReconciliation
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
@@ -78,7 +78,12 @@ data class BreakdownEntry(
     val hasSalary: Boolean = false,
     /** How much of [earnings] is received pay (year view only). */
     val receivedPart: ReceivedPart = ReceivedPart.NONE,
+    /** The part of [earnings] still to come: shifts not over yet, bonuses of days ahead, salaries of months not over. */
+    val planned: Amounts = Amounts.EMPTY,
 ) {
+    /** Nothing of [earnings] is earned yet. */
+    val allPlanned: Boolean get() = !planned.isEmpty && (earnings - planned).byCurrency.values.all { it == 0L }
+
     val isEmpty: Boolean get() = shiftCount == 0 && bonusCount == 0 && !hasSalary && receivedPart == ReceivedPart.NONE
 }
 
@@ -101,10 +106,10 @@ data class SummaryUiState(
     /** Year view: per job with received pay, over the months that have it. */
     val receivedPayYear: List<JobYearReconciliation> = emptyList(),
     /**
-     * Month view of the month in progress or one still to come (or a past one while its last night shift still
-     * runs): the month's money split into earned, planned and the forecast ([summary] is its total). Null otherwise.
+     * A period in progress or one still to come (or a past one while its last night shift still runs): its money split
+     * into earned, planned and the forecast ([summary] is its total). Null otherwise.
      */
-    val forecast: MonthForecast? = null,
+    val forecast: PeriodForecast? = null,
     /** Shown for zero totals (no entries): the latest job's currency. */
     val defaultCurrency: String = Currencies.DEFAULT,
     val loading: Boolean = true,
@@ -124,6 +129,9 @@ class SummaryViewModel @Inject constructor(
 
     private val period = savedStateHandle.getStateFlow(KEY_PERIOD, SummaryPeriod.MONTH.name)
     private val anchor = savedStateHandle.getStateFlow(KEY_ANCHOR, LocalDate.now().toEpochDay())
+
+    /** The day it was when last looked (see [dayStarted]); saved with the anchor, so both come back together. */
+    private val lastToday = savedStateHandle.getStateFlow(KEY_TODAY, LocalDate.now().toEpochDay())
 
     val uiState: StateFlow<SummaryUiState> = combine(period, anchor) { p, a ->
         PeriodRange.of(SummaryPeriod.valueOf(p), LocalDate.ofEpochDay(a))
@@ -154,18 +162,24 @@ class SummaryViewModel @Inject constructor(
                     receivedPayYear = receivedPayYear(range, jobs, shifts, bonuses, payouts),
                     defaultCurrency = Currencies.defaultFor(jobs),
                     loading = false,
-                ) to { now: Instant -> MonthForecast.of(YearMonth.from(range.from), shifts, bonuses, jobs, mode, payouts, now) }
+                ) to { now: Instant ->
+                    val split = { from: LocalDate, to: LocalDate -> PeriodForecast.of(from, to, shifts, bonuses, jobs, mode, payouts, now) }
+                    split(range.from, range.to) to split
+                }
             }
         }
-        // A month is split into earned and planned at the current moment, and again when a shift ends or a day starts.
+        // A period is split into earned and planned at the current moment, and again when a shift ends or a day starts.
         .flatMapLatest { (state, forecastAt) ->
-            if (state.range.period != SummaryPeriod.MONTH) {
-                flowOf(state)
-            } else {
-                tickingAt(clock, MonthForecast::nextChangeAt, forecastAt).map { forecast ->
-                    val shown = forecast.hasPlanned || !forecast.month.isBefore(YearMonth.from(forecast.today))
-                    state.copy(forecast = forecast.takeIf { shown })
-                }
+            tickingAt(clock, { (forecast, _) -> forecast.nextChangeAt }, forecastAt).map { (forecast, split) ->
+                val shown = forecast.hasPlanned || !forecast.to.isBefore(forecast.today)
+                state.copy(
+                    forecast = forecast.takeIf { shown },
+                    // The days or months with something still to come say so.
+                    breakdown = if (!forecast.hasPlanned) state.breakdown else state.breakdown.map { entry ->
+                        val last = if (state.range.period == SummaryPeriod.YEAR) YearMonth.from(entry.date).atEndOfMonth() else entry.date
+                        entry.copy(planned = split(entry.date, last).planned)
+                    },
+                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummaryUiState())
@@ -176,6 +190,19 @@ class SummaryViewModel @Inject constructor(
 
     fun previous() = shift(-1)
     fun next() = shift(1)
+
+    /**
+     * It is [today] now. When a new day has started since the last call (the app stayed in memory overnight) and the
+     * period shown was the current one, the current one is shown again: on a Monday the new week, on the 1st the new
+     * month. A period the user went to stays.
+     */
+    fun dayStarted(today: LocalDate) {
+        val last = LocalDate.ofEpochDay(lastToday.value)
+        if (last == today) return
+        savedStateHandle[KEY_TODAY] = today.toEpochDay()
+        val shown = PeriodRange.of(SummaryPeriod.valueOf(period.value), LocalDate.ofEpochDay(anchor.value))
+        if (last in shown) savedStateHandle[KEY_ANCHOR] = today.toEpochDay()
+    }
 
     fun goToToday() {
         savedStateHandle[KEY_ANCHOR] = LocalDate.now().toEpochDay()
@@ -262,5 +289,6 @@ class SummaryViewModel @Inject constructor(
     private companion object {
         const val KEY_PERIOD = "period"
         const val KEY_ANCHOR = "anchor"
+        const val KEY_TODAY = "today"
     }
 }

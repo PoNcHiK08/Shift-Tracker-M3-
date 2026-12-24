@@ -16,7 +16,6 @@ class MoneyFormatTest {
         assertEquals("241.00${nbsp}zł", Formatters.money(24_100, "PLN", Locale.US))
         assertEquals("1,477.00${nbsp}zł", Formatters.money(147_700, "PLN", Locale.US))
         assertEquals("1,477.00${nbsp}zł", Formatters.money(147_700, Locale.US))
-        assertEquals("33.00${nbsp}zł/h", Formatters.rate(3_300, "PLN", Locale.US))
         assertTrue(Formatters.money(24_100, "PLN", uk).matches(Regex("241,00${nbsp}zł")))
     }
 

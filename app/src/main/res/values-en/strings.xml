@@ -52,9 +52,9 @@
     <string name="period_week">Week</string>
     <string name="period_month">Month</string>
     <string name="period_year">Year</string>
-    <string name="earnings_week">Earned this week</string>
-    <string name="earnings_month">Earned this month</string>
-    <string name="earnings_year">Earned this year</string>
+    <string name="earnings_week">Weekly earnings</string>
+    <string name="earnings_month">Monthly earnings</string>
+    <string name="earnings_year">Yearly earnings</string>
     <string name="by_day">By day</string>
     <string name="by_month">By month</string>
     <string name="previous_period">Previous period</string>
@@ -94,7 +94,7 @@
     <string name="planned">Planned</string>
     <string name="forecast">Forecast</string>
     <string name="job_earned_planned">earned %1$s · planned %2$s</string>
-    <string name="forecast_info">The forecast is what\'s earned plus what\'s planned, only from what\'s in the app: shifts entered or imported, bonuses, salary and pay received. Nothing is extrapolated.\n\nA shift counts as earned once it ends (one going on now is still planned), a bonus on its day, a salary and a whole-month bonus once the month is over. If pay received for this month is entered for a job, that counts instead.\n\nTime never changes the forecast, only the split.</string>
+    <string name="forecast_info">The forecast is what\'s earned plus what\'s planned, only from what\'s in the app: shifts entered or imported, bonuses, salary and pay received. Nothing is extrapolated.\n\nA shift counts as earned once it ends (one going on now is still planned), a bonus on its day, a salary and a whole-month bonus once the month is over. If pay received for a month is entered for a job, that counts instead.\n\nTime never changes the forecast, only the split.</string>
     <string name="bonuses_value">bonuses %1$s</string>
 
     <!-- Crash report -->
@@ -118,7 +118,13 @@
     <string name="error_rate_invalid">Enter a rate, e.g. 30.50</string>
     <string name="delete_job_named">Delete “%1$s”</string>
     <string name="delete_job_title">Delete “%1$s”?</string>
-    <string name="delete_job_no_shifts">This job has no shifts.</string>
+    <string name="delete_job_no_entries">This job has no shifts, bonuses or payments.</string>
+    <string name="delete_job_with_entries">Deleted with it: %1$s.</string>
+    <string name="job_deleted">Job deleted</string>
+    <!-- A rate: an amount or a currency symbol, per hour. -->
+    <string name="per_hour">%1$s/h</string>
+    <!-- Under hours or shifts already worked: the whole period's, planned included. -->
+    <string name="of_total">of %1$s</string>
     <string-array name="palette_color_names">
         <item>Blue</item>
         <item>Green</item>
@@ -346,7 +352,7 @@
     <string name="calendar_import_last_change">Last changes (%1$s): %2$d added, %3$d updated, %4$d removed</string>
     <string name="calendar_import_skipped">Events skipped: %1$d (all-day, no time, or longer than a day)</string>
     <string name="calendar_import_waiting">Events waiting for the calendar to sync: %1$d</string>
-    <string name="calendar_import_linked_hint">This shift comes from the calendar. If you change it here, the calendar will no longer update or remove it.</string>
+    <string name="calendar_import_linked_hint">This shift comes from the calendar. If you change its date, time or job here, the calendar will no longer update or remove it. The break, note and rate are yours to change.</string>
 
     <plurals name="apply_rate_summary">
         <item quantity="one">%1$d shift will change · %2$s</item>
@@ -368,9 +374,13 @@
         <item quantity="one">%1$d job</item>
         <item quantity="other">%1$d jobs</item>
     </plurals>
-    <plurals name="delete_job_with_shifts">
-        <item quantity="one">Its %1$d shift will be deleted too.</item>
-        <item quantity="other">Its %1$d shifts will be deleted too.</item>
+    <plurals name="bonus_count">
+        <item quantity="one">%1$d bonus</item>
+        <item quantity="other">%1$d bonuses</item>
+    </plurals>
+    <plurals name="payout_count">
+        <item quantity="one">%1$d payment</item>
+        <item quantity="other">%1$d payments</item>
     </plurals>
     <plurals name="import_found_events">
         <item quantity="one">Found %1$d event</item>

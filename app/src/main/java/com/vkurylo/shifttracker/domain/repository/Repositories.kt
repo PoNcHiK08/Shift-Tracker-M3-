@@ -17,6 +17,14 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** How many of each kind of entry a job has. */
+data class JobEntries(val shifts: Int = 0, val bonuses: Int = 0, val payouts: Int = 0) {
+    val total: Int get() = shifts + bonuses + payouts
+}
+
+/** A deleted job and the ids of the entries deleted with it (not those deleted earlier). */
+data class DeletedJob(val jobId: Long, val shiftIds: List<Long>, val bonusIds: List<Long>, val payoutIds: List<Long>)
+
 interface JobRepository {
     fun observeJobs(): Flow<List<Job>>
     suspend fun getJob(id: Long): Job?
@@ -29,8 +37,15 @@ interface JobRepository {
      * Settings already in force in that month store nothing (a change of name or colour only).
      */
     suspend fun save(job: Job, pay: PaySettings): Long
-    suspend fun delete(job: Job)
-    suspend fun shiftCount(jobId: Long): Int
+
+    /** Deletes the job with its shifts, bonuses and payouts; returns what went, for [restore] (null: nothing did). */
+    suspend fun delete(job: Job): DeletedJob?
+
+    /** Undo of [delete]: the job and exactly the entries that went with it come back. */
+    suspend fun restore(deleted: DeletedJob)
+
+    /** What deleting the job takes with it. */
+    suspend fun entries(jobId: Long): JobEntries
 
     /** Shifts + bonuses + received-pay payouts of the job; a job with entries keeps its currency. */
     suspend fun entryCount(jobId: Long): Int

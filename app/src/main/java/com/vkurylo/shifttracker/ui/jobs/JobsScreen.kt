@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -94,6 +96,7 @@ import com.vkurylo.shifttracker.domain.model.JobPalette
 import com.vkurylo.shifttracker.domain.model.TimedRate
 import com.vkurylo.shifttracker.ui.components.ChoiceButtonGroup
 import com.vkurylo.shifttracker.ui.components.EmptyState
+import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
 import com.vkurylo.shifttracker.ui.components.JobAvatar
 import com.vkurylo.shifttracker.ui.components.PickerField
 import com.vkurylo.shifttracker.ui.components.TimeDialog
@@ -103,6 +106,8 @@ import com.vkurylo.shifttracker.ui.components.rememberDiscardGuardedSheetState
 import com.vkurylo.shifttracker.ui.components.SegmentedListDefaults
 import com.vkurylo.shifttracker.ui.util.Formatters
 import com.vkurylo.shifttracker.ui.util.currentLocale
+import com.vkurylo.shifttracker.ui.util.rateLabel
+import com.vkurylo.shifttracker.ui.util.rateSuffix
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -115,6 +120,18 @@ fun JobsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val locale = currentLocale()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val snackbar = LocalSnackbarController.current
+    val resources = LocalResources.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            snackbar.show(
+                message = resources.getString(R.string.job_deleted),
+                actionLabel = resources.getString(R.string.undo),
+                onAction = { viewModel.undoDelete(event) },
+            )
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -198,9 +215,15 @@ fun JobsScreen(
             icon = { Icon(Icons.Filled.DeleteOutline, contentDescription = null) },
             title = { Text(stringResource(R.string.delete_job_title, pending.job.name)) },
             text = {
+                val entries = pending.entries
+                val parts = listOfNotNull(
+                    entries.shifts.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.shift_count, it, it) },
+                    entries.bonuses.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.bonus_count, it, it) },
+                    entries.payouts.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.payout_count, it, it) },
+                )
                 Text(
-                    if (pending.shiftCount == 0) stringResource(R.string.delete_job_no_shifts)
-                    else pluralStringResource(R.plurals.delete_job_with_shifts, pending.shiftCount, pending.shiftCount),
+                    if (parts.isEmpty()) stringResource(R.string.delete_job_no_entries)
+                    else stringResource(R.string.delete_job_with_entries, parts.joinToString(", ")),
                 )
             },
             confirmButton = {
@@ -430,7 +453,7 @@ private fun JobEditorSheet(
                         value = rate,
                         onValueChange = { rate = it },
                         label = { Text(stringResource(if (secondEnabled) R.string.base_rate else R.string.hourly_rate)) },
-                        suffix = { Text(Formatters.rateSuffix(currency)) },
+                        suffix = { Text(rateSuffix(currency)) },
                         singleLine = true,
                         isError = showErrors && rateError,
                         supportingText = if (showErrors && rateError) {
@@ -456,7 +479,7 @@ private fun JobEditorSheet(
                                 value = secondRate,
                                 onValueChange = { secondRate = it },
                                 label = { Text(stringResource(R.string.second_rate)) },
-                                suffix = { Text(Formatters.rateSuffix(currency)) },
+                                suffix = { Text(rateSuffix(currency)) },
                                 singleLine = true,
                                 isError = showErrors && secondRateError,
                                 supportingText = if (showErrors && secondRateError) {
@@ -585,7 +608,7 @@ private fun JobEditorSheet(
     }
 }
 
-/** "33,00 zł/h · 23:00–06:00: 37,00 zł/h" */
+/** "33,00 zł/год · 23:00–06:00: 37,00 zł/год" */
 @Composable
 fun jobRatesLabel(job: Job): String {
     val pay = job.payFor(YearMonth.now())
@@ -601,13 +624,13 @@ private fun payLabel(job: Job, pay: PaySettings): String {
     if (pay.payType == PayType.FIXED_MONTHLY) {
         return stringResource(R.string.fixed_salary_per_month, Formatters.money(pay.monthlyAmountMinor, job.currency, locale))
     }
-    val base = Formatters.rate(job.hourlyRateGrosze, job.currency, locale)
+    val base = rateLabel(job.hourlyRateGrosze, job.currency)
     val second = job.secondRate ?: return base
     return base + " · " + stringResource(
         R.string.second_rate_summary,
         Formatters.time(second.from),
         Formatters.time(second.to),
-        Formatters.rate(second.rateGrosze, job.currency, locale),
+        rateLabel(second.rateGrosze, job.currency),
     )
 }
 

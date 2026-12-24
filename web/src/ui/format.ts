@@ -1,6 +1,7 @@
 import type { Amounts } from '../domain/amounts';
 import { civil, ymMonth, ymYear, type EpochDay, type YearMonth } from '../domain/dates';
 import { DEFAULT_CURRENCY, currencySymbol, fractionDigits } from '../domain/currencies';
+import type { Strings } from '../i18n/i18n';
 
 /*
  * Numbers, money and dates written as the app writes them (ui/util/Formatters.kt), with the browser's Intl in place
@@ -53,7 +54,9 @@ export function amounts(values: Amounts, locale: string, fallbackCurrency: strin
     .join(' · ');
 }
 
-export const rate = (minor: bigint, currency: string, locale: string): string => `${money(minor, currency, locale)}/h`;
+/** "33,00 zł/год", "33.00 zł/h". */
+export const rate = (strings: Pick<Strings, 't' | 'locale'>, minor: bigint, currency: string): string =>
+  strings.t('per_hour', money(minor, currency, strings.locale));
 
 /** 450 -> "7,5" (up to two decimals). */
 export function decimalHours(minutes: number, locale: string): string {

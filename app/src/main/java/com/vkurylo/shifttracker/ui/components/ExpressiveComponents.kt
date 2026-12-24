@@ -6,17 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +31,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import com.vkurylo.shifttracker.ui.theme.pressScale
 
 /*
@@ -152,8 +151,9 @@ fun SegmentedItem(
 
 /**
  * Single-choice M3 Expressive connected button group: the selected button becomes a full pill,
- * a pressed one squeezes its corners. Labels shrink to fit instead of wrapping, so the group always
- * stays on one line.
+ * a pressed one squeezes its corners. The group always stays on one line: when a label doesn't fit its
+ * share of the row (a big font, a narrow phone), the row is divided by the labels' lengths instead and
+ * all labels shrink alike, so none is cut off.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -168,34 +168,63 @@ fun <T> ChoiceButtonGroup(
     weight: (T) -> Float = { 1f },
 ) {
     val labelStyle = MaterialTheme.typography.labelLarge
-    Row(
+    val measurer = rememberTextMeasurer()
+    val direction = LocalLayoutDirection.current
+    val labels = options.map { label(it) }
+    val labelWidths = labels.map { measurer.measure(it, labelStyle, softWrap = false, maxLines = 1).size.width }
+    // Unselected buttons a step above the cards they sit in, so each reads as a button.
+    val colors = ToggleButtonDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Layout(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { onSelect(option) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                contentPadding = contentPadding,
-                modifier = Modifier
-                    .weight(weight(option))
-                    .height(height)
-                    .semantics { role = Role.RadioButton },
-            ) {
-                Text(
-                    text = label(option),
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
-                )
+        content = {
+            options.forEachIndexed { index, option ->
+                ToggleButton(
+                    checked = option == selected,
+                    onCheckedChange = { onSelect(option) },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    colors = colors,
+                    contentPadding = contentPadding,
+                    modifier = Modifier.semantics { role = Role.RadioButton },
+                ) {
+                    Text(text = labels[index], style = labelStyle, maxLines = 1, softWrap = false, modifier = Modifier.shrinkToFitWidth())
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val gap = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx()
+        val padding = (contentPadding.calculateLeftPadding(direction) + contentPadding.calculateRightPadding(direction)).roundToPx()
+        val room = (constraints.maxWidth - gap * (options.size - 1)).coerceAtLeast(0)
+        val widths = choiceWidths(room, padding, labelWidths, options.map(weight))
+        val rowHeight = height.roundToPx()
+        val placeables = measurables.mapIndexed { i, measurable -> measurable.measure(Constraints.fixed(widths[i], rowHeight)) }
+        layout(constraints.maxWidth, rowHeight) {
+            var x = 0
+            placeables.forEach {
+                it.placeRelative(x, 0)
+                x += it.width + gap
             }
         }
     }
+}
+
+/**
+ * How [room] is divided between a [ChoiceButtonGroup]'s buttons: by their [weights] when every label fits its part,
+ * otherwise by the lengths of the labels ([padding] is each button's own), so all of them shrink by the same amount.
+ */
+internal fun choiceWidths(room: Int, padding: Int, labels: List<Int>, weights: List<Float>): List<Int> {
+    val total = weights.sum()
+    val shares = weights.map { (room * it / total).toInt() }
+    if (labels.withIndex().all { (i, width) -> width + padding <= shares[i] }) return shares
+    val forLabels = (room - padding * labels.size).coerceAtLeast(0)
+    val scale = forLabels / labels.sum().coerceAtLeast(1).toFloat()
+    return labels.map { minOf(padding, room / labels.size) + (it * scale).toInt() }
 }
 
 /**

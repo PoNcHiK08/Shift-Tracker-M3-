@@ -6,19 +6,29 @@ import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.Job
 import com.vkurylo.shifttracker.domain.model.PaySettings
 import com.vkurylo.shifttracker.domain.model.payChangesWith
+import com.vkurylo.shifttracker.di.ApplicationScope
+import com.vkurylo.shifttracker.domain.repository.DeletedJob
+import com.vkurylo.shifttracker.domain.repository.JobEntries
 import com.vkurylo.shifttracker.domain.repository.JobRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import javax.inject.Inject
 
-data class PendingJobDelete(val job: Job, val shiftCount: Int)
+/** Deleting [job] waits for the user's yes; [entries] go with it. */
+data class PendingJobDelete(val job: Job, val entries: JobEntries)
+
+/** The job is deleted; [JobsViewModel.undoDelete] brings it back. */
+data class JobDeletedEvent(val deleted: DeletedJob)
 
 /**
  * New pay settings for [job] from [month] would replace those the job has for the [laterMonths] after it: saved only
@@ -45,7 +55,11 @@ data class JobsUiState(
 @HiltViewModel
 class JobsViewModel @Inject constructor(
     private val jobRepository: JobRepository,
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
+
+    private val _events = Channel<JobDeletedEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
 
     private val editing = MutableStateFlow<Job?>(null)
     private val currencyLocked = MutableStateFlow(false)
@@ -140,7 +154,7 @@ class JobsViewModel @Inject constructor(
     fun requestDelete(job: Job) {
         viewModelScope.launch {
             editing.update { null }
-            pendingDelete.update { PendingJobDelete(job, jobRepository.shiftCount(job.id)) }
+            pendingDelete.update { PendingJobDelete(job, jobRepository.entries(job.id)) }
         }
     }
 
@@ -149,8 +163,14 @@ class JobsViewModel @Inject constructor(
     fun confirmDelete() {
         val pending = pendingDelete.value ?: return
         viewModelScope.launch {
-            jobRepository.delete(pending.job)
+            val deleted = jobRepository.delete(pending.job)
             pendingDelete.update { null }
+            if (deleted != null) _events.send(JobDeletedEvent(deleted))
         }
+    }
+
+    /** Called from the snackbar, possibly after this screen is gone, hence the app scope. */
+    fun undoDelete(event: JobDeletedEvent) {
+        appScope.launch { jobRepository.restore(event.deleted) }
     }
 }

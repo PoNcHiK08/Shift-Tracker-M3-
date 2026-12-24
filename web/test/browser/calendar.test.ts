@@ -59,7 +59,7 @@ describe('the month', () => {
     expect(lines(el, 'tile-amount')).toEqual(formatted(el.strings, expected.summary.totalEarnings));
     expect(text(el, 'tile-hours')).toBe(`Hours ${decimalHours(expected.summary.totalPaidMinutes, el.strings.locale)}`);
     expect(text(el, 'tile-shifts')).toBe(`Shifts ${expected.summary.shiftCount}`);
-    expect(text(el, 'tile-earnings')).toContain('Earned this month · Gross');
+    expect(text(el, 'tile-earnings')).toContain('Monthly earnings · Gross');
     expect(el.querySelector('[data-testid="tile-earnings"] [data-testid="received-tag"]')).toBeNull();
   });
 

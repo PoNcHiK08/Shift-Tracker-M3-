@@ -240,6 +240,56 @@ class SyncEngineTest {
     }
 
     @Test
+    fun whenTheCloudCantBeReachedTakingAnAccountsDataLeavesThisPhoneAndItsLinkAsTheyWere() = runBlocking {
+        val c = phone()
+        c.shift(c.job("Work job"))
+        c.signIn(work)
+        val a = phone()
+        a.shift(a.job("Ana's job"))
+        a.signIn(ana)
+        val before = a.view()
+        val link = a.state.current
+
+        // The network goes while the user reads the question, or between any two calls after it.
+        a.engine.prepareSignIn(work)
+        for (callsThatWork in 0..1) {
+            cloud.callsUntilOffline = callsThatWork
+            assertTrue(runCatching { a.engine.completeSignIn(work, SignInChoice.USE_CLOUD_ONLY) }.exceptionOrNull() is java.io.IOException)
+            cloud.callsUntilOffline = null
+            assertEquals(before, a.view())
+            assertEquals(link, a.state.current)
+        }
+
+        // Back online: ana's account carries on, and the switch works when tried again.
+        assertTrue(a.sync() is SyncResult.Synced)
+        assertEquals(before, a.view())
+        val result = a.engine.completeSignIn(work, SignInChoice.USE_CLOUD_ONLY)
+        assertEquals(c.view(), a.view())
+        assertEquals("what arrived is counted", 2, (result as SyncResult.Synced).downloaded)
+    }
+
+    @Test
+    fun aSwitchWhoseSyncFailsAfterTheDataArrivedIsLinkedToTheNewAccountAndNothingIsMissingBackInTheOldOne() = runBlocking {
+        val c = phone()
+        c.shift(c.job("Work job"))
+        c.signIn(work)
+        val a = phone()
+        val job = a.job("Ana's job")
+        repeat(5) { a.shift(job, date = day.plusDays(it.toLong())) }
+        a.signIn(ana)
+        val before = a.view()
+
+        cloud.callsUntilOffline = 2 // the account's marker and its data; then nothing
+        assertTrue(runCatching { a.engine.completeSignIn(work, SignInChoice.USE_CLOUD_ONLY) }.isFailure)
+        cloud.callsUntilOffline = null
+        assertEquals(c.view(), a.view())
+        assertEquals(work.uid, a.state.current.boundUid)
+
+        a.engine.completeSignIn(ana, SignInChoice.USE_CLOUD_ONLY)
+        assertEquals("every shift is back", before, a.view())
+    }
+
+    @Test
     fun anotherAccountCanTakeThisPhonesDataWithoutChangingTheFirstAccount() = runBlocking {
         val a = phone()
         a.shift(a.job("Ana's job"))

@@ -78,6 +78,7 @@ import com.vkurylo.shifttracker.ui.util.Formatters
 import com.vkurylo.shifttracker.ui.util.hoursLabel
 import com.vkurylo.shifttracker.ui.util.LocalEarningsDisplay
 import com.vkurylo.shifttracker.ui.util.currentLocale
+import com.vkurylo.shifttracker.ui.util.rateLabel
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -341,7 +342,7 @@ private fun FieldLabel(text: String) {
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-/** Above the form of a shift imported from the phone's calendar: changing it here detaches it. */
+/** Above the form of a shift imported from the phone's calendar: changing its day, times or job here detaches it. */
 @Composable
 private fun CalendarLinkedHint() {
     Row(
@@ -414,7 +415,7 @@ private fun PreviewCard(state: EditShiftUiState, onUseCurrentRate: () -> Unit, o
                 }
             } else if (second == null) {
                 Text(
-                    stringResource(R.string.rate_used, Formatters.rate(state.rateGrosze, state.currency, locale)),
+                    stringResource(R.string.rate_used, rateLabel(state.rateGrosze, state.currency)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
@@ -422,7 +423,7 @@ private fun PreviewCard(state: EditShiftUiState, onUseCurrentRate: () -> Unit, o
                 Text(
                     stringResource(
                         R.string.rate_line_base,
-                        Formatters.rate(state.rateGrosze, state.currency, locale),
+                        rateLabel(state.rateGrosze, state.currency),
                         Formatters.decimalHours(pay.baseRateMinutes, locale),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -433,7 +434,7 @@ private fun PreviewCard(state: EditShiftUiState, onUseCurrentRate: () -> Unit, o
                             R.string.rate_line_second,
                             Formatters.time(second.from),
                             Formatters.time(second.to),
-                            Formatters.rate(second.rateGrosze, state.currency, locale),
+                            rateLabel(second.rateGrosze, state.currency),
                             Formatters.decimalHours(pay.secondRateMinutes, locale),
                         ),
                         style = MaterialTheme.typography.bodyMedium,

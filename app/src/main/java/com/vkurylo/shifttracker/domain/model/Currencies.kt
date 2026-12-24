@@ -88,6 +88,13 @@ data class Amounts(val byCurrency: Map<String, Long> = emptyMap()) {
     /** The largest amount first (ties keep their order); used to pick what to show first. */
     fun sortedByValue(): List<Pair<String, Long>> = byCurrency.entries.sortedByDescending { it.value }.map { it.key to it.value }
 
+    /** The same amounts, the currencies of [codes] first and in that order, then any others as they were. */
+    fun inOrder(codes: List<String>): Amounts {
+        val ordered = LinkedHashMap<String, Long>()
+        (codes.filter { it in byCurrency } + byCurrency.keys).forEach { ordered[it] = byCurrency.getValue(it) }
+        return Amounts(ordered)
+    }
+
     companion object {
         val EMPTY = Amounts()
 

@@ -17,7 +17,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vkurylo.shifttracker.R
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.model.Bonus
 import com.vkurylo.shifttracker.domain.model.BonusWithJob
 import com.vkurylo.shifttracker.domain.model.EarningsMode
@@ -31,6 +31,8 @@ import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.domain.model.ThemeMode
 import com.vkurylo.shifttracker.domain.model.UserPreferences
 import com.vkurylo.shifttracker.domain.repository.BonusRepository
+import com.vkurylo.shifttracker.domain.repository.DeletedJob
+import com.vkurylo.shifttracker.domain.repository.JobEntries
 import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.domain.repository.PreferencesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRepository
@@ -158,8 +160,9 @@ class MonthForecastUiTest {
         override suspend fun getJob(id: Long): Job? = null
         override suspend fun upsert(job: Job): Long = 0
         override suspend fun save(job: Job, pay: PaySettings): Long = 0
-        override suspend fun delete(job: Job) = Unit
-        override suspend fun shiftCount(jobId: Long): Int = 0
+        override suspend fun delete(job: Job): DeletedJob? = null
+        override suspend fun restore(deleted: DeletedJob) = Unit
+        override suspend fun entries(jobId: Long) = JobEntries()
         override suspend fun entryCount(jobId: Long): Int = 0
         override suspend fun latestCurrency(): String? = null
     }
@@ -183,8 +186,8 @@ class MonthForecastUiTest {
 
     private fun calendar() = CalendarViewModel(SavedStateHandle(), shiftRepository, bonusRepository, jobRepository, preferencesRepository, payouts, clock)
 
-    private fun summary(anchor: LocalDate) = SummaryViewModel(
-        SavedStateHandle(mapOf("period" to SummaryPeriod.MONTH.name, "anchor" to anchor.toEpochDay())),
+    private fun summary(anchor: LocalDate, period: SummaryPeriod = SummaryPeriod.MONTH) = SummaryViewModel(
+        SavedStateHandle(mapOf("period" to period.name, "anchor" to anchor.toEpochDay())),
         shiftRepository, bonusRepository, jobRepository, preferencesRepository, payouts, clock,
     )
 
@@ -205,13 +208,13 @@ class MonthForecastUiTest {
         assertEquals(18_000L, forecast.forecast["EUR"])
 
         vm.showMonth(month.plusMonths(1))
-        val next = vm.uiState.awaitValue { it.month == month.plusMonths(1) && it.forecast?.month == month.plusMonths(1) }
+        val next = vm.uiState.awaitValue { it.month == month.plusMonths(1) && it.forecast?.from == month.plusMonths(1).atDay(1) }
         assertEquals(ForecastLine.PLANNED, next.forecastLine)
         assertEquals(12_000L, next.forecast!!.planned["EUR"])
         assertEquals(400_000L, next.forecast!!.planned["PLN"])
 
         vm.showMonth(month.minusMonths(1))
-        val previous = vm.uiState.awaitValue { it.month == month.minusMonths(1) && it.forecast?.month == month.minusMonths(1) }
+        val previous = vm.uiState.awaitValue { it.month == month.minusMonths(1) && it.forecast?.from == month.minusMonths(1).atDay(1) }
         assertEquals("only the salary, earned", ForecastLine.NONE, previous.forecastLine)
         assertEquals(400_000L, previous.forecast!!.earned["PLN"])
     }
@@ -247,7 +250,7 @@ class MonthForecastUiTest {
 
     @Test
     fun theTileShowsWhatIsEarnedWithTheForecastLineAndAnEmptyLineInAPastMonth() {
-        val forecast = MonthForecast.of(month, shifts, bonuses, jobs, EarningsMode.GROSS, emptyList(), clock.now, zone)
+        val forecast = PeriodForecast.of(month, shifts, bonuses, jobs, EarningsMode.GROSS, emptyList(), clock.now, zone)
         var line by mutableStateOf(ForecastLine.FORECAST)
         composeRule.setContent {
             ShiftTrackerTheme(darkTheme = false, dynamicColor = false) {
@@ -306,5 +309,66 @@ class MonthForecastUiTest {
         assertEquals(0L, ahead.forecast!!.earned["EUR"])
         assertEquals(12_000L, ahead.forecast!!.planned["EUR"])
         assertEquals(ahead.summary.totalEarnings, ahead.forecast!!.forecast)
+    }
+
+    @Test
+    fun aYearInProgressIsSplitLikeAMonthAndItsMonthsSayWhatIsStillPlanned() {
+        val year = summary(month.atDay(15), SummaryPeriod.YEAR).uiState.awaitValue { it.forecast != null }
+        val forecast = year.forecast!!
+        assertEquals("the year's total is the forecast, as before", year.summary.totalEarnings, forecast.forecast)
+        assertEquals(forecast.forecast["PLN"], forecast.earned["PLN"] + forecast.planned["PLN"])
+        // This year's salaries of the months over (the job's first entry is three months back) and what's earned this month.
+        val salariesEarned = (1L..3L).count { month.minusMonths(it).year == month.year } * 400_000L
+        assertEquals(29_000L + salariesEarned, forecast.earned["PLN"])
+
+        val current = year.breakdown.single { it.date == month.atDay(1) }
+        assertEquals(448_000L, current.planned["PLN"])
+        assertEquals("the month's amount is still its whole total", 477_000L, current.earnings["PLN"])
+        assertEquals(false, current.allPlanned)
+        if (month.monthValue > 1) assertTrue(year.breakdown.first().planned.isEmpty)
+        if (month.monthValue < 12) assertTrue(year.breakdown.single { it.date == month.plusMonths(1).atDay(1) }.allPlanned)
+    }
+
+    @Test
+    fun aWeekInProgressIsSplitTooAndAPastWeekIsNot() {
+        clock.now = at(20, 12)
+        val week = summary(month.atDay(20), SummaryPeriod.WEEK).uiState.awaitValue { it.forecast != null }
+        // The 20th's 08–16 is going on: 240 zł planned that day.
+        assertTrue(week.breakdown.single { it.date == month.atDay(20) }.allPlanned)
+        assertEquals(week.summary.totalEarnings, week.forecast!!.forecast)
+        assertTrue(week.forecast!!.planned["PLN"] >= 24_000L)
+
+        val past = summary(month.atDay(10), SummaryPeriod.WEEK).uiState.awaitValue { !it.loading }
+        assertNull(past.forecast)
+        assertTrue(past.breakdown.all { it.planned.isEmpty })
+    }
+
+    @Test
+    fun hoursAndShiftsCountWhatIsOverWithTheWholeMonthUnderThem() {
+        val forecast = PeriodForecast.of(month, shifts, bonuses, jobs, EarningsMode.GROSS, emptyList(), clock.now, zone)
+        composeRule.setContent {
+            ShiftTrackerTheme(darkTheme = false, dynamicColor = false) {
+                MonthStrip(forecast.total, defaultCurrency = "PLN", forecast = forecast, forecastLine = ForecastLine.FORECAST)
+            }
+        }
+        // Over: 8 + 4 h in two shifts; the month has 8 + 4 + 8 + 8 + 5 h in five.
+        composeRule.onNodeWithText("12").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.of_total, "33")).assertIsDisplayed()
+        composeRule.onNodeWithText("2").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.of_total, "5")).assertIsDisplayed()
+    }
+
+    @Test
+    fun theNewDayMovesTheCurrentPeriodOnButNotOneTheUserWentTo() {
+        val today = LocalDate.now()
+        val current = SummaryViewModel(SavedStateHandle(), shiftRepository, bonusRepository, jobRepository, preferencesRepository, payouts, clock)
+        val nextMonth = YearMonth.from(today).plusMonths(1)
+        current.dayStarted(nextMonth.atDay(1))
+        current.uiState.awaitValue { it.range.from == nextMonth.atDay(1) }
+
+        val elsewhere = SummaryViewModel(SavedStateHandle(), shiftRepository, bonusRepository, jobRepository, preferencesRepository, payouts, clock)
+        elsewhere.previous()
+        elsewhere.dayStarted(nextMonth.atDay(1))
+        elsewhere.uiState.awaitValue { it.range.from == nextMonth.minusMonths(2).atDay(1) }
     }
 }

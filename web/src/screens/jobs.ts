@@ -25,9 +25,9 @@ export function jobRatesLabel(strings: Strings, job: Job, today: EpochDay): stri
   if (pay.payType === 'FIXED_MONTHLY') {
     label = strings.t('fixed_salary_per_month', money(pay.monthlyAmount, job.currency, locale));
   } else {
-    label = rate(job.hourlyRate, job.currency, locale);
+    label = rate(strings, job.hourlyRate, job.currency);
     const second = job.secondRate;
-    if (second) label += ` · ${strings.t('second_rate_summary', time(second.from), time(second.to), rate(second.rate, job.currency, locale))}`;
+    if (second) label += ` · ${strings.t('second_rate_summary', time(second.from), time(second.to), rate(strings, second.rate, job.currency))}`;
   }
   if (pay.deductionBp > 0) label += ` · ${strings.t('deduction_value', deductionText(pay.deductionBp, locale))}`;
   return label;

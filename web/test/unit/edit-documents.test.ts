@@ -290,9 +290,9 @@ describe('writes: updatedAt, conflicts, tombstones, undo', () => {
     const imported = { ...shift, externalUid: LINK };
     const update = (values: typeof shift): WriteOp => ({ kind: 'update', collection: 'shifts', id: ID, values, base: 1000 });
 
-    // Saved unchanged: still linked. Any change, even only the note: detached, the rest as typed.
+    // Saved unchanged, or with another note only: still linked. Another time or job: detached, the rest as typed.
     expect(planWrite(update(imported), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: LINK } });
-    expect(planWrite(update({ ...imported, note: 'Zamiana' }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF, note: 'Zamiana' } });
+    expect(planWrite(update({ ...imported, note: 'Zamiana' }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: LINK, note: 'Zamiana' } });
     expect(planWrite(update({ ...imported, end: 18 * 60 }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF, endMinute: 1080 } });
     expect(planWrite(update({ ...imported, jobId: OTHER }), linked(), NOW, LIVE)).toMatchObject({ ok: true, fields: { externalUid: OFF } });
     // Already detached, or not from the phone's calendar (a calendar file's UID): kept as it is.

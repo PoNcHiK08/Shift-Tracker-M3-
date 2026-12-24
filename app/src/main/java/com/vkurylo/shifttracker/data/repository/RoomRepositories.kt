@@ -31,6 +31,8 @@ import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.domain.model.payChangesWith
 import com.vkurylo.shifttracker.domain.model.withRates
 import com.vkurylo.shifttracker.domain.repository.BonusRepository
+import com.vkurylo.shifttracker.domain.repository.DeletedJob
+import com.vkurylo.shifttracker.domain.repository.JobEntries
 import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.domain.repository.PayoutRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRatesRepository
@@ -107,18 +109,36 @@ class RoomJobRepository @Inject constructor(
      * entries' tombstones are no older than the job's, so an entry restored later counts as newer than the
      * deletion (see [ParentChildRule]).
      */
-    override suspend fun delete(job: Job) = db.withTransaction {
+    override suspend fun delete(job: Job): DeletedJob? = db.withTransaction {
         val existing = dao.getAny(job.id)
-        if (existing == null || existing.deleted) return@withTransaction
+        if (existing == null || existing.deleted) return@withTransaction null
+        val deleted = DeletedJob(job.id, dao.liveShiftIds(job.id), dao.liveBonusIds(job.id), dao.livePayoutIds(job.id))
         val at = nextUpdatedAt(existing.updatedAt, clock.nowMillis())
         dao.markDeleted(job.id, at)
         dao.deleteLiveShiftsOf(job.id, at)
         dao.deleteLiveBonusesOf(job.id, at)
         dao.deleteLivePayoutsOf(job.id, at)
+        deleted
     }
-    override suspend fun shiftCount(jobId: Long): Int = dao.shiftCount(jobId)
+
+    /** A change like any other: newer than the deletion, so it wins over it on the other phones too. */
+    override suspend fun restore(deleted: DeletedJob) = db.withTransaction {
+        val existing = dao.getAny(deleted.jobId) ?: return@withTransaction
+        val at = nextUpdatedAt(existing.updatedAt, clock.nowMillis())
+        if (existing.deleted) dao.markRevived(deleted.jobId, at)
+        // In parts: SQLite limits how many values one statement takes.
+        deleted.shiftIds.chunked(RESTORE_CHUNK).forEach { dao.restoreShifts(deleted.jobId, it, at) }
+        deleted.bonusIds.chunked(RESTORE_CHUNK).forEach { dao.restoreBonuses(deleted.jobId, it, at) }
+        deleted.payoutIds.chunked(RESTORE_CHUNK).forEach { dao.restorePayouts(deleted.jobId, it, at) }
+    }
+
+    override suspend fun entries(jobId: Long) = JobEntries(dao.shiftCount(jobId), dao.bonusCount(jobId), dao.payoutCount(jobId))
     override suspend fun entryCount(jobId: Long): Int = dao.entryCount(jobId)
     override suspend fun latestCurrency(): String? = dao.latestCurrency()
+
+    private companion object {
+        const val RESTORE_CHUNK = 500
+    }
 }
 
 @Singleton

@@ -150,7 +150,7 @@ describe('editing a shift', () => {
     expect([...app.querySelectorAll('dialog.editor md-text-button, dialog.editor button')].map(text).filter((t) => /apply|current rate/i.test(t ?? ''))).toEqual([]);
   });
 
-  test('a shift from the phone’s calendar says so; changed here, it no longer follows the calendar', async () => {
+  test('a shift from the phone’s calendar says so; with a note only it still follows the calendar, moved here it no longer does', async () => {
     const { app, store } = await mount();
     const card = dayCards(app)[0] as HTMLElement;
     const id = card.dataset['id']!;
@@ -171,7 +171,13 @@ describe('editing a shift', () => {
     expect(text(byId(app, 'calendar-linked'))).toContain('comes from the calendar');
     await setInput(app, 'shift-note', 'Zamiana', 'input');
     await click(app, '[data-testid="editor-save"]');
-    expect(store.record('shifts', id)).toMatchObject({ note: 'Zamiana', externalUid: 'gcal-off:a1b2c3:evt1' });
+    expect(store.record('shifts', id)).toMatchObject({ note: 'Zamiana', externalUid: 'gcal:a1b2c3:evt1' });
+
+    (q(app, `[data-testid="shift-card"][data-id="${id}"]`) as HTMLElement).click();
+    await settle(app);
+    await setInput(app, 'shift-end', '23:45');
+    await click(app, '[data-testid="editor-save"]');
+    expect(store.record('shifts', id)).toMatchObject({ end: 23 * 60 + 45, externalUid: 'gcal-off:a1b2c3:evt1' });
   });
 
   test('a save from a version another device has changed is refused: the message and Reload', async () => {
