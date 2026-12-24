@@ -140,14 +140,12 @@ class ShiftOverlapWarningTest {
         stored(cafe, day.minusDays(1), "20:00", "02:00")
         stored(bk, day, "18:30", "01:30")
         val vm = editor()
+        val applyRate = ApplyRateViewModel(RoomShiftRatesRepository(db, db.shiftDao(), clock), SafetyBackup { }, appScope)
         composeRule.setContent {
             val scope = rememberCoroutineScope()
             CompositionLocalProvider(LocalSnackbarController provides SnackbarController(SnackbarHostState(), scope)) {
                 ShiftTrackerTheme(darkTheme = false, dynamicColor = false) {
-                    EditShiftScreen(
-                        onClose = {}, onManageJobs = {}, viewModel = vm,
-                        applyRate = ApplyRateViewModel(RoomShiftRatesRepository(db, db.shiftDao(), clock), SafetyBackup { }, appScope),
-                    )
+                    EditShiftScreen(onClose = {}, onManageJobs = {}, viewModel = vm, applyRate = applyRate)
                 }
             }
         }
