@@ -31,6 +31,9 @@ otherwise English.
   occurrence. Backup files and cloud records are still checked on the clock face, so no existing file is refused.
   A new shift starts at the times of its job's latest shift (08:00–16:00 for a job without any) and follows the job
   you pick until you set a time yourself. Hours are shown the same way everywhere, as decimal hours ("7,5 год").
+  When the times share any minute with another shift (of any job, also one that runs past midnight from the day before),
+  the editor names it under the times and says the shared time counts twice. It is only a warning: Save still works.
+  Shifts that merely touch (one ends as the other starts) don't warn, and an automatic import doesn't ask.
   The time dial gives a light haptic tick for each hour or minute your finger selects (at most one per frame) and a
   confirm click on OK; opening the dial or changing the time from code stays silent. The phone's touch-feedback /
   vibration settings apply.

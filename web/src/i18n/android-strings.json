@@ -125,7 +125,10 @@
       "text_too_long": "%1$s / %2$s символів — забагато. Скороти, щоб зберегти.",
       "pay_type": "Оплата",
       "per_hour": "%1$s/год",
-      "calendar_import_linked_hint": "Ця зміна з календаря. Якщо змінити тут дату, час або роботу, календар більше не оновлюватиме й не видалятиме її. Перерву, нотатку й ставку можна міняти вільно."
+      "calendar_import_linked_hint": "Ця зміна з календаря. Якщо змінити тут дату, час або роботу, календар більше не оновлюватиме й не видалятиме її. Перерву, нотатку й ставку можна міняти вільно.",
+      "shift_overlap_one": "У цей час уже є зміна",
+      "shift_overlap_many": "У цей час уже є інші зміни",
+      "shift_overlap_hint": "Зберегти можна, але спільний час порахується двічі."
     },
     "plurals": {
       "shift_count": {
@@ -268,7 +271,10 @@
       "text_too_long": "%1$s / %2$s characters: too long. Shorten it to save.",
       "pay_type": "Pay",
       "per_hour": "%1$s/h",
-      "calendar_import_linked_hint": "This shift comes from the calendar. If you change its date, time or job here, the calendar will no longer update or remove it. The break, note and rate are yours to change."
+      "calendar_import_linked_hint": "This shift comes from the calendar. If you change its date, time or job here, the calendar will no longer update or remove it. The break, note and rate are yours to change.",
+      "shift_overlap_one": "There is already a shift at this time",
+      "shift_overlap_many": "There are already other shifts at this time",
+      "shift_overlap_hint": "You can still save it, but the shared time will count twice."
     },
     "plurals": {
       "shift_count": {

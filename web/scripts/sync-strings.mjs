@@ -34,6 +34,7 @@ export const KEYS = [
   'text_length', 'text_too_long', 'pay_type', 'per_hour',
   // Calendar import (the app imports; the web only says so and detaches a shift edited here).
   'calendar_import_linked_hint',
+  'shift_overlap_one', 'shift_overlap_many', 'shift_overlap_hint',
 ];
 export const PLURALS = ['shift_count', 'received_pay_count'];
 

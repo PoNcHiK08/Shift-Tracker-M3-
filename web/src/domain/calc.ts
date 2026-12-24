@@ -32,6 +32,21 @@ export function durationMinutes(start: number, end: number): number {
   return diff <= 0 ? diff + MINUTES_PER_DAY : diff;
 }
 
+/**
+ * Those of [others] that share time with a shift on [date] from [start] to [end], earliest first (domain/calc/
+ * ShiftOverlap.kt). One that starts just when the other ends shares none; the shift itself, [ownId], is left out.
+ */
+export function overlappingShifts(date: EpochDay, start: number, end: number, ownId: string | null, others: readonly ShiftWithJob[]): ShiftWithJob[] {
+  const from = date * MINUTES_PER_DAY + start;
+  const to = from + durationMinutes(start, end);
+  return others
+    .filter(({ shift }) => {
+      const otherFrom = shift.date * MINUTES_PER_DAY + shift.start;
+      return shift.id !== ownId && from < otherFrom + durationMinutes(shift.start, shift.end) && otherFrom < to;
+    })
+    .sort((a, b) => a.shift.date - b.shift.date || a.shift.start - b.shift.start);
+}
+
 /** Paid minutes = duration minus the unpaid break, never negative. */
 export function paidMinutes(start: number, end: number, breakMinutes: number): number {
   return Math.max(0, durationMinutes(start, end) - Math.max(0, breakMinutes));

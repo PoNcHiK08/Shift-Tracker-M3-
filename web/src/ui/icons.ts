@@ -26,6 +26,7 @@ import event from '@material-design-icons/svg/filled/event.svg?raw';
 import schedule from '@material-design-icons/svg/filled/schedule.svg?raw';
 import download from '@material-design-icons/svg/filled/download.svg?raw';
 import lock from '@material-design-icons/svg/filled/lock.svg?raw';
+import warningAmber from '@material-design-icons/svg/filled/warning_amber.svg?raw';
 import editNote from '@material-design-icons/svg/filled/edit_note.svg?raw';
 
 const ICONS = {
@@ -55,6 +56,7 @@ const ICONS = {
   download,
   lock,
   editNote,
+  warningAmber,
 };
 
 export type IconName = keyof typeof ICONS;

@@ -170,6 +170,9 @@
     <string name="apply_rate_undo_failed">Не вдалося скасувати зміну ставки.</string>
     <string name="error_job_required">Обери роботу</string>
     <string name="error_break_too_long">Перерва довша за саму зміну</string>
+    <string name="shift_overlap_one">У цей час уже є зміна</string>
+    <string name="shift_overlap_many">У цей час уже є інші зміни</string>
+    <string name="shift_overlap_hint">Зберегти можна, але спільний час порахується двічі.</string>
     <string name="delete_shift">Видалити зміну</string>
     <string name="delete_shift_title">Видалити зміну?</string>
     <string name="delete_shift_message">Її години й заробіток зникнуть з підсумків.</string>

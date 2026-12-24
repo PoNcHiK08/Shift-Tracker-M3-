@@ -167,6 +167,9 @@
     <string name="apply_rate_undo_failed">Couldn\'t undo the rate change.</string>
     <string name="error_job_required">Choose a job</string>
     <string name="error_break_too_long">The break is longer than the shift</string>
+    <string name="shift_overlap_one">There is already a shift at this time</string>
+    <string name="shift_overlap_many">There are already other shifts at this time</string>
+    <string name="shift_overlap_hint">You can still save it, but the shared time will count twice.</string>
     <string name="delete_shift">Delete shift</string>
     <string name="delete_shift_title">Delete this shift?</string>
     <string name="delete_shift_message">Its hours and earnings will be removed from your totals.</string>
