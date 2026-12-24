@@ -57,7 +57,7 @@ data class EditShiftUiState(
     val baseline: ShiftDraft? = null,
     /** The user set the start or end: a new shift's times no longer follow the job picked. */
     val timesSetByUser: Boolean = false,
-    /** Imported from the phone's calendar and still linked: a change here detaches it (see [CalendarLink.detach]). */
+    /** Imported from the phone's calendar and still linked: a new day, time or job set here detaches it (see [CalendarLink.detach]). */
     val fromCalendar: Boolean = false,
 ) {
     /** What Save would store, as far as the user can change it. */
@@ -272,9 +272,11 @@ class EditShiftViewModel @Inject constructor(
             externalUid = original?.externalUid,
             secondRate = state.secondRate,
         )
-        // Changed by hand, a shift imported from the phone's calendar is the user's own from now on: the calendar
-        // no longer updates or removes it. Saved unchanged, it stays linked.
-        val shift = if (edited != original) edited.copy(externalUid = CalendarLink.detach(edited.externalUid)) else edited
+        // Moved to another day, time or job by hand, a shift imported from the phone's calendar is the user's own from
+        // now on: the calendar no longer updates or removes it. A break, note or rate isn't the calendar's to change:
+        // with only those edited it stays linked, and an import keeps them.
+        val moved = original?.let { it.date != edited.date || it.start != edited.start || it.end != edited.end || it.jobId != edited.jobId } ?: false
+        val shift = if (moved) edited.copy(externalUid = CalendarLink.detach(edited.externalUid)) else edited
         _uiState.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {

@@ -56,11 +56,6 @@ object Formatters {
     /** PLN, as everything was before currencies per job (tests and previews). */
     fun money(grosze: Long, locale: Locale): String = money(grosze, Currencies.DEFAULT, locale)
 
-    fun rate(minor: Long, currency: String, locale: Locale): String = money(minor, currency, locale) + "/h"
-
-    /** A rate field's suffix: "zł/h", "€/h". */
-    fun rateSuffix(currency: String): String = Currencies.symbol(currency) + "/h"
-
     /** Several currencies' totals, largest first: "1 477,00 zł · 200,00 €". */
     fun amounts(amounts: Amounts, locale: Locale, fallbackCurrency: String = Currencies.DEFAULT): String =
         if (amounts.isEmpty) money(0, fallbackCurrency, locale)
@@ -111,6 +106,15 @@ object Formatters {
     fun weekdayNarrow(day: DayOfWeek, locale: Locale): String =
         day.getDisplayName(TextStyle.SHORT_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
 }
+
+/** "33,00 zł/год", "33.00 zł/h". */
+@Composable
+fun rateLabel(minor: Long, currency: String): String =
+    stringResource(R.string.per_hour, Formatters.money(minor, currency, currentLocale()))
+
+/** A rate field's suffix: "zł/год", "€/h". */
+@Composable
+fun rateSuffix(currency: String): String = stringResource(R.string.per_hour, Currencies.symbol(currency))
 
 @Composable
 fun hoursLabel(minutes: Long): String =

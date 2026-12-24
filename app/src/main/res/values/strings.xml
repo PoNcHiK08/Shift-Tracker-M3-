@@ -97,7 +97,7 @@
     <string name="planned">Заплановано</string>
     <string name="forecast">Прогноз</string>
     <string name="job_earned_planned">зароблено %1$s · заплановано %2$s</string>
-    <string name="forecast_info">Прогноз — це зароблене плюс заплановане, лише з того, що є в додатку: внесені чи імпортовані зміни, бонуси, оклад і отримані виплати. Нічого не домальовується.\n\nЗміна стає заробленою, коли закінчиться (та, що йде зараз, ще запланована), бонус за день — у свій день, оклад і бонус за весь місяць — коли місяць мине. Якщо для роботи внесено отриману виплату за цей місяць, рахується вона.\n\nЗ часом прогноз не змінюється, змінюється лише розподіл.</string>
+    <string name="forecast_info">Прогноз — це зароблене плюс заплановане, лише з того, що є в додатку: внесені чи імпортовані зміни, бонуси, оклад і отримані виплати. Нічого не домальовується.\n\nЗміна стає заробленою, коли закінчиться (та, що йде зараз, ще запланована), бонус за день — у свій день, оклад і бонус за весь місяць — коли місяць мине. Якщо для роботи внесено отриману виплату за місяць, рахується вона.\n\nЗ часом прогноз не змінюється, змінюється лише розподіл.</string>
     <string name="bonuses_value">бонуси %1$s</string>
 
     <!-- Crash report -->
@@ -121,7 +121,13 @@
     <string name="error_rate_invalid">Вкажи ставку, наприклад 30,50</string>
     <string name="delete_job_named">Видалити «%1$s»</string>
     <string name="delete_job_title">Видалити «%1$s»?</string>
-    <string name="delete_job_no_shifts">У цієї роботи немає змін.</string>
+    <string name="delete_job_no_entries">У цієї роботи немає змін, бонусів чи виплат.</string>
+    <string name="delete_job_with_entries">Разом з нею буде видалено: %1$s.</string>
+    <string name="job_deleted">Роботу видалено</string>
+    <!-- A rate: an amount or a currency symbol, per hour. -->
+    <string name="per_hour">%1$s/год</string>
+    <!-- Under hours or shifts already worked: the whole period's, planned included. -->
+    <string name="of_total">з %1$s</string>
     <string-array name="palette_color_names">
         <item>Синій</item>
         <item>Зелений</item>
@@ -158,7 +164,7 @@
     <string name="apply_rate_scope_all">Усі зміни цієї роботи</string>
     <string name="apply_rate_scope_from">Від дати цієї зміни (%1$s) і пізніші</string>
     <string name="apply_rate_none">Інших змін змінювати не треба: у них уже ця ставка.</string>
-    <string name="apply_rate_warning">Це перерахує заробіток минулих змін, зокрема за місяці, за які вам, можливо, уже заплатили. Ця зміна отримує ставку на екрані: натисніть «Зберегти», щоб її залишити. Спершу зберігається резервна копія всіх даних.</string>
+    <string name="apply_rate_warning">Це перерахує заробіток минулих змін, зокрема за місяці, за які тобі, можливо, уже заплатили. Ця зміна отримує ставку на екрані: натисни «Зберегти», щоб її залишити. Спершу зберігається резервна копія всіх даних.</string>
     <string name="apply_rate_confirm">Застосувати</string>
     <string name="apply_rate_failed">Не вдалося застосувати ставку. Нічого не змінено.</string>
     <string name="apply_rate_undo_failed">Не вдалося скасувати зміну ставки.</string>
@@ -293,9 +299,7 @@
     <string name="account_delete_summary">Акаунт і його дані в хмарі буде видалено. Дані на цьому телефоні залишаться.</string>
     <string name="account_deleting">Видаляю акаунт…</string>
     <string name="account_delete_title">Видалити акаунт?</string>
-    <string name="account_delete_message">Акаунт %1$s буде видалено разом з усіма його даними в хмарі: роботами, змінами, бонусами й виплатами. Синхронізацію буде вимкнено, і ти вийдеш з акаунта.
-
-Дані на цьому телефоні залишаться: можна й далі користуватися застосунком без акаунта. Інші телефони, що синхронізувалися з цим акаунтом, втратять до нього доступ. Скасувати це не можна.</string>
+    <string name="account_delete_message">Акаунт %1$s буде видалено разом з усіма його даними в хмарі: роботами, змінами, бонусами й виплатами. Синхронізацію буде вимкнено, і ти вийдеш з акаунта.\n\nДані на цьому телефоні залишаться: можна й далі користуватися застосунком без акаунта. Інші телефони, що синхронізувалися з цим акаунтом, втратять до нього доступ. Скасувати це не можна.</string>
     <string name="account_delete_confirm">Видалити акаунт</string>
     <string name="account_delete_done">Акаунт видалено, вихід виконано. Дані на цьому телефоні залишилися.</string>
     <string name="account_delete_offline">Не вдалося видалити акаунт: немає зв’язку. Акаунт і його дані в хмарі поки залишилися. Спробуй ще раз, коли будеш онлайн.</string>
@@ -351,7 +355,7 @@
     <string name="calendar_import_last_change">Останні зміни (%1$s): додано %2$d, оновлено %3$d, видалено %4$d</string>
     <string name="calendar_import_skipped">Пропущено подій: %1$d (на весь день, без часу або довші за добу)</string>
     <string name="calendar_import_waiting">Подій чекають на синхронізацію календаря: %1$d</string>
-    <string name="calendar_import_linked_hint">Ця зміна з календаря. Якщо змінити її тут, календар більше не оновлюватиме й не видалятиме її.</string>
+    <string name="calendar_import_linked_hint">Ця зміна з календаря. Якщо змінити тут дату, час або роботу, календар більше не оновлюватиме й не видалятиме її. Перерву, нотатку й ставку можна міняти вільно.</string>
 
     <plurals name="apply_rate_summary">
         <item quantity="one">Зміниться %1$d зміна · %2$s</item>
@@ -383,11 +387,17 @@
         <item quantity="many">%1$d робіт</item>
         <item quantity="other">%1$d роботи</item>
     </plurals>
-    <plurals name="delete_job_with_shifts">
-        <item quantity="one">Разом з нею буде видалено %1$d зміну.</item>
-        <item quantity="few">Разом з нею буде видалено %1$d зміни.</item>
-        <item quantity="many">Разом з нею буде видалено %1$d змін.</item>
-        <item quantity="other">Разом з нею буде видалено %1$d зміни.</item>
+    <plurals name="bonus_count">
+        <item quantity="one">%1$d бонус</item>
+        <item quantity="few">%1$d бонуси</item>
+        <item quantity="many">%1$d бонусів</item>
+        <item quantity="other">%1$d бонуса</item>
+    </plurals>
+    <plurals name="payout_count">
+        <item quantity="one">%1$d виплата</item>
+        <item quantity="few">%1$d виплати</item>
+        <item quantity="many">%1$d виплат</item>
+        <item quantity="other">%1$d виплати</item>
     </plurals>
     <plurals name="import_found_events">
         <item quantity="one">Знайдено %1$d подію</item>
@@ -401,7 +411,7 @@
         <item quantity="many">%1$d вже є в застосунку — не позначені</item>
         <item quantity="other">%1$d вже є в застосунку — не позначені</item>
     </plurals>
-    <string name="import_unknown_zones">Невідомий часовий пояс у файлі: %1$s. Час цих подій прочитано як місцевий (як на телефоні) — перевірте його перед імпортом.</string>
+    <string name="import_unknown_zones">Невідомий часовий пояс у файлі: %1$s. Час цих подій прочитано як місцевий (як на телефоні) — перевір його перед імпортом.</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d пропущено (на весь день, без часу або з помилкою)</item>
         <item quantity="few">%1$d пропущено (на весь день, без часу або з помилкою)</item>
@@ -423,7 +433,7 @@
     <string name="currency">Валюта</string>
     <string name="currency_pick_title">Валюта роботи</string>
     <string name="currency_search">Пошук: код або назва</string>
-    <string name="currency_locked">Валюту не можна змінити, коли вже є зміни чи бонуси. Для іншої валюти створіть нову роботу.</string>
+    <string name="currency_locked">Валюту не можна змінити, коли вже є зміни чи бонуси. Для іншої валюти створи нову роботу.</string>
     <string name="pay_type">Оплата</string>
     <string name="pay_type_hourly">Погодинна</string>
     <string name="pay_type_fixed_monthly">Оклад за місяць</string>
@@ -444,12 +454,12 @@
     <string name="earnings_mode">Заробіток показувати</string>
     <string name="earnings_mode_summary">Нетто = брутто мінус відсоток утримань кожної роботи.</string>
     <string name="deduction_percent">Утримання</string>
-    <string name="deduction_hint">0 — без утримань. Ваш власний відсоток (податки, внески); програма не рахує податки сама.</string>
+    <string name="deduction_hint">0 — без утримань. Твій власний відсоток (податки, внески); програма не рахує податки сама.</string>
     <string name="error_percent_invalid">Від 0 до 100, не більше двох знаків після коми</string>
     <string name="deduction_value">утримання %1$s %%</string>
     <string name="widget_description">Календар змін і наступна зміна</string>
     <string name="widget_add_shift">+ Зміна</string>
-    <string name="widget_add_first_job">Додайте першу роботу</string>
+    <string name="widget_add_first_job">Додай першу роботу</string>
     <string name="widget_no_upcoming">Немає найближчих змін</string>
     <string name="widget_today">Сьогодні</string>
     <string name="widget_tomorrow">Завтра</string>

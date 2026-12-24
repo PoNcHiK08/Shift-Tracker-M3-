@@ -179,9 +179,9 @@ describe('Jobs', () => {
     expect(all(el, '[data-testid="job-name"]')).toEqual(demoFixture.expected.jobs.map((j) => j.name));
     const rates = all(el, '[data-testid="job-rates"]');
     expect(rates[0]).toBe(ws('Оклад 5 200,00 zł/міс. · утримання 22,71 %'));
-    expect(rates[1]).toBe(ws('31,50 zł/h'));
-    expect(rates[2]).toBe(ws('33,00 zł/h · 23:00–06:00: 37,00 zł/h · утримання 13,71 %'));
-    expect(rates[3]).toBe(ws('18,00 €/h'));
+    expect(rates[1]).toBe(ws('31,50 zł/год'));
+    expect(rates[2]).toBe(ws('33,00 zł/год · 23:00–06:00: 37,00 zł/год · утримання 13,71 %'));
+    expect(rates[3]).toBe(ws('18,00 €/год'));
     expect(el.querySelector('button, md-icon-button, input')).toBeNull();
   });
 });

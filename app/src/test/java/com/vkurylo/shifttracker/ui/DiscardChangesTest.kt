@@ -305,7 +305,7 @@ class DiscardChangesTest {
     @Test
     fun theJobSheetAsksBeforeDroppingChangesAndNotWithout() {
         setUp()
-        val vm = JobsViewModel(jobs)
+        val vm = JobsViewModel(jobs, CoroutineScope(Dispatchers.Unconfined))
         val watching = CoroutineScope(Dispatchers.Unconfined).launch { vm.uiState.collect {} }
         try {
             content { JobsScreen(onBack = {}, viewModel = vm) }

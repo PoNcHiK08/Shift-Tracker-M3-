@@ -52,9 +52,9 @@
     <string name="period_week">Tydzień</string>
     <string name="period_month">Miesiąc</string>
     <string name="period_year">Rok</string>
-    <string name="earnings_week">Zarobione w tym tygodniu</string>
-    <string name="earnings_month">Zarobione w tym miesiącu</string>
-    <string name="earnings_year">Zarobione w tym roku</string>
+    <string name="earnings_week">Zarobki za tydzień</string>
+    <string name="earnings_month">Zarobki za miesiąc</string>
+    <string name="earnings_year">Zarobki za rok</string>
     <string name="by_day">Według dni</string>
     <string name="by_month">Według miesięcy</string>
     <string name="previous_period">Poprzedni okres</string>
@@ -94,7 +94,7 @@
     <string name="planned">Zaplanowane</string>
     <string name="forecast">Prognoza</string>
     <string name="job_earned_planned">zarobione %1$s · zaplanowane %2$s</string>
-    <string name="forecast_info">Prognoza to suma tego, co zarobione, i tego, co zaplanowane — tylko z danych w aplikacji: wpisanych lub zaimportowanych zmian, premii, pensji i otrzymanych wypłat. Nic nie jest szacowane.\n\nZmiana liczy się jako zarobiona, gdy się skończy (ta, która trwa teraz, jest jeszcze zaplanowana), premia za dzień — w swoim dniu, pensja i premia za cały miesiąc — gdy miesiąc minie. Jeśli dla pracy jest wpisana otrzymana wypłata za ten miesiąc, liczy się ona.\n\nZ czasem prognoza się nie zmienia, zmienia się tylko podział.</string>
+    <string name="forecast_info">Prognoza to suma tego, co zarobione, i tego, co zaplanowane — tylko z danych w aplikacji: wpisanych lub zaimportowanych zmian, premii, pensji i otrzymanych wypłat. Nic nie jest szacowane.\n\nZmiana liczy się jako zarobiona, gdy się skończy (ta, która trwa teraz, jest jeszcze zaplanowana), premia za dzień — w swoim dniu, pensja i premia za cały miesiąc — gdy miesiąc minie. Jeśli dla pracy jest wpisana otrzymana wypłata za dany miesiąc, liczy się ona.\n\nZ czasem prognoza się nie zmienia, zmienia się tylko podział.</string>
     <string name="bonuses_value">premie %1$s</string>
 
     <!-- Crash report -->
@@ -118,7 +118,13 @@
     <string name="error_rate_invalid">Wpisz stawkę, np. 30,50</string>
     <string name="delete_job_named">Usuń „%1$s”</string>
     <string name="delete_job_title">Usunąć „%1$s”?</string>
-    <string name="delete_job_no_shifts">Ta praca nie ma zmian.</string>
+    <string name="delete_job_no_entries">Ta praca nie ma zmian, premii ani wypłat.</string>
+    <string name="delete_job_with_entries">Razem z nią zostaną usunięte: %1$s.</string>
+    <string name="job_deleted">Praca usunięta</string>
+    <!-- A rate: an amount or a currency symbol, per hour. -->
+    <string name="per_hour">%1$s/h</string>
+    <!-- Under hours or shifts already worked: the whole period's, planned included. -->
+    <string name="of_total">z %1$s</string>
     <string-array name="palette_color_names">
         <item>Niebieski</item>
         <item>Zielony</item>
@@ -346,7 +352,7 @@
     <string name="calendar_import_last_change">Ostatnie zmiany (%1$s): dodano %2$d, zaktualizowano %3$d, usunięto %4$d</string>
     <string name="calendar_import_skipped">Pominięte wydarzenia: %1$d (całodniowe, bez godziny lub dłuższe niż doba)</string>
     <string name="calendar_import_waiting">Wydarzenia czekające na synchronizację kalendarza: %1$d</string>
-    <string name="calendar_import_linked_hint">Ta zmiana pochodzi z kalendarza. Jeśli ją tu zmienisz, kalendarz nie będzie jej już aktualizować ani usuwać.</string>
+    <string name="calendar_import_linked_hint">Ta zmiana pochodzi z kalendarza. Jeśli zmienisz tu datę, godziny lub pracę, kalendarz nie będzie jej już aktualizować ani usuwać. Przerwę, notatkę i stawkę możesz zmieniać dowolnie.</string>
 
     <plurals name="apply_rate_summary">
         <item quantity="one">Zmieni się %1$d zmiana · %2$s</item>
@@ -378,11 +384,17 @@
         <item quantity="many">%1$d prac</item>
         <item quantity="other">%1$d pracy</item>
     </plurals>
-    <plurals name="delete_job_with_shifts">
-        <item quantity="one">Usunięta zostanie też jej %1$d zmiana.</item>
-        <item quantity="few">Usunięte zostaną też jej %1$d zmiany.</item>
-        <item quantity="many">Usuniętych zostanie też jej %1$d zmian.</item>
-        <item quantity="other">Usunięte zostanie też jej %1$d zmiany.</item>
+    <plurals name="bonus_count">
+        <item quantity="one">%1$d premia</item>
+        <item quantity="few">%1$d premie</item>
+        <item quantity="many">%1$d premii</item>
+        <item quantity="other">%1$d premii</item>
+    </plurals>
+    <plurals name="payout_count">
+        <item quantity="one">%1$d wypłata</item>
+        <item quantity="few">%1$d wypłaty</item>
+        <item quantity="many">%1$d wypłat</item>
+        <item quantity="other">%1$d wypłaty</item>
     </plurals>
     <plurals name="import_found_events">
         <item quantity="one">Znaleziono %1$d wydarzenie</item>

@@ -3,7 +3,7 @@ package com.vkurylo.shifttracker.ui.calendar
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.model.BonusWithJob
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.Job
@@ -43,7 +43,7 @@ data class CalendarUiState(
     /** The visible month's totals; a job with received pay for the month counts that instead of its calculated pay. */
     val monthSummary: MonthSummary = MonthSummary.EMPTY,
     /** The visible month's money split into earned and planned ([monthSummary] is its total); null while loading. */
-    val forecast: MonthForecast? = null,
+    val forecast: PeriodForecast? = null,
     /** The month tile's line under the amount: the forecast, what is planned, or nothing. */
     val forecastLine: ForecastLine = ForecastLine.NONE,
     val jobs: List<Job> = emptyList(),
@@ -66,9 +66,9 @@ enum class ForecastLine {
     PLANNED;
 
     companion object {
-        fun of(forecast: MonthForecast): ForecastLine = when {
+        fun of(forecast: PeriodForecast): ForecastLine = when {
             forecast.planned.isEmpty -> NONE
-            forecast.month.isAfter(YearMonth.from(forecast.today)) -> PLANNED
+            forecast.from.isAfter(forecast.today) -> PLANNED
             // Also a past month in the hours its last night shift still runs into the next one.
             else -> FORECAST
         }
@@ -89,6 +89,9 @@ class CalendarViewModel @Inject constructor(
 
     private val month = MutableStateFlow(YearMonth.now())
     private val selectedDate = savedStateHandle.getStateFlow(KEY_SELECTED, LocalDate.now().toEpochDay())
+
+    /** The day it was when last looked (see [dayStarted]); saved with the selection, so both come back together. */
+    private val lastToday = savedStateHandle.getStateFlow(KEY_TODAY, LocalDate.now().toEpochDay())
 
     private data class Window(
         val month: YearMonth,
@@ -129,11 +132,11 @@ class CalendarViewModel @Inject constructor(
             defaultCurrency = Currencies.defaultFor(jobs),
             selectedDate = selected,
             loading = false,
-        ) to { now: Instant -> MonthForecast.of(m, window.shifts, window.bonuses, jobs, mode, window.payouts, now) }
+        ) to { now: Instant -> PeriodForecast.of(m, window.shifts, window.bonuses, jobs, mode, window.payouts, now) }
     }
         // The month's money is worked out at the current moment, and again when a shift ends or a new day starts.
         .flatMapLatest { (state, forecastAt) ->
-            tickingAt(clock, MonthForecast::nextChangeAt, forecastAt).map { forecast ->
+            tickingAt(clock, PeriodForecast::nextChangeAt, forecastAt).map { forecast ->
                 state.copy(
                     monthSummary = forecast.total,
                     forecast = forecast,
@@ -163,7 +166,23 @@ class CalendarViewModel @Inject constructor(
         savedStateHandle[KEY_SELECTED] = date.toEpochDay()
     }
 
+    /**
+     * It is [today] now. When a new day has started since the last call (the app stayed in memory overnight) and the day
+     * selected was that last day, the selection moves on to the new one; another day the user picked stays. Returns
+     * whether it moved.
+     */
+    fun dayStarted(today: LocalDate): Boolean {
+        val last = LocalDate.ofEpochDay(lastToday.value)
+        if (last == today) return false
+        savedStateHandle[KEY_TODAY] = today.toEpochDay()
+        if (selectedDate.value != last.toEpochDay()) return false
+        selectDate(today)
+        return true
+    }
+
+
     private companion object {
         const val KEY_SELECTED = "selectedDate"
+        const val KEY_TODAY = "today"
     }
 }

@@ -9,6 +9,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,12 +57,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkurylo.shifttracker.R
 import com.vkurylo.shifttracker.domain.calc.JobForecast
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.model.JobSummary
 import com.vkurylo.shifttracker.domain.model.MonthSummary
 import com.vkurylo.shifttracker.domain.model.Payout
@@ -84,6 +87,7 @@ import com.vkurylo.shifttracker.ui.util.ReceivedTag
 import com.vkurylo.shifttracker.ui.util.Formatters
 import com.vkurylo.shifttracker.ui.util.currentLocale
 import com.vkurylo.shifttracker.ui.util.hoursLabel
+import com.vkurylo.shifttracker.ui.util.rememberToday
 import com.vkurylo.shifttracker.ui.util.shiftsCountLabel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -91,8 +95,12 @@ import com.vkurylo.shifttracker.ui.navigation.LocalHomeBarClearance
 
 const val SUMMARY_ADD_MONTH_BONUS_TAG = "summary-add-month-bonus"
 
-/** The hero card's "Planned" and "Forecast" rows (month in progress or still to come). */
+/** The hero card's "Planned" and "Forecast" rows (a period in progress or still to come). */
 const val SUMMARY_FORECAST_TAG = "summary-forecast"
+
+/** The hero card's hours and shifts: what is over, and "of N" while something is still to come. */
+const val SUMMARY_HOURS_TAG = "summary-hours"
+const val SUMMARY_SHIFTS_TAG = "summary-shifts"
 
 /** A job's "earned X · planned Y" line. */
 const val SUMMARY_JOB_FORECAST_TAG = "summary-job-forecast"
@@ -126,6 +134,9 @@ fun SummaryScreen(
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val range = state.range
+    // A new day started while the app stayed open or in memory: the current week, month or year moves on with it.
+    val today = rememberToday()
+    LaunchedEffect(today) { viewModel.dayStarted(today) }
 
     // The top app bar follows the list (its nestedScroll is on the list, inside pull-to-refresh), so scrolling
     // back to the top moves the bar first and only a pull beyond that refreshes.
@@ -134,7 +145,7 @@ fun SummaryScreen(
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.summary_title)) },
                 actions = {
-                    if (LocalDate.now() !in range) {
+                    if (today !in range) {
                         IconButton(onClick = viewModel::goToToday) {
                             Icon(Icons.Filled.Today, stringResource(R.string.current_period))
                         }
@@ -278,6 +289,7 @@ fun SummaryScreen(
                         itemsIndexed(entries, key = { index, _ -> "breakdown-$index" }) { index, entry ->
                             BreakdownItem(
                                 period = range.period,
+                                today = today,
                                 entry = entry,
                                 bar = barOf(entry),
                                 max = max,
@@ -338,15 +350,15 @@ private fun periodLabel(range: PeriodRange): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TotalsCard(
     period: SummaryPeriod,
     summary: MonthSummary,
     defaultCurrency: String,
     modifier: Modifier = Modifier,
-    /** The month in progress (or still to come) split by time: then the amount is what is earned so far. */
-    forecast: MonthForecast? = null,
+    /** A period in progress (or still to come) split by time: then the figures are what is earned and worked so far. */
+    forecast: PeriodForecast? = null,
 ) {
     val locale = currentLocale()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -371,12 +383,13 @@ private fun TotalsCard(
                 transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
                 label = "totalsTitle",
             ) { res ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The tags go under the title when a big font leaves no room beside it.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(res), style = MaterialTheme.typography.labelLarge, color = onColor.copy(alpha = 0.8f))
                     // Gross or net, whenever jobs have deductions.
-                    EarningsModeTag(Modifier.padding(start = 8.dp), color = onColor)
+                    EarningsModeTag(color = onColor)
                     // Month / year: job-months with payments count what arrived.
-                    ReceivedTag(summary.receivedPart, Modifier.padding(start = 6.dp), color = onColor)
+                    ReceivedTag(summary.receivedPart, color = onColor)
                     // A week with salaried jobs shows only their hours: why, behind the ⓘ.
                     if (period == SummaryPeriod.WEEK && summary.fixedPayShiftCount > 0) {
                         InfoButton(title = stringResource(res), text = stringResource(R.string.week_fixed_pay_note), tint = onColor)
@@ -388,6 +401,7 @@ private fun TotalsCard(
                 fallbackCurrency = defaultCurrency,
                 style = MaterialTheme.typography.displaySmallEmphasized,
                 color = onColor,
+                order = forecast?.currencyOrder,
             )
             // Bonuses of job-months with received pay are inside what arrived, not on top of it.
             val bonuses = (forecast?.earnedBonuses ?: summary.countedBonuses).byCurrency.filterValues { it > 0 }
@@ -404,19 +418,25 @@ private fun TotalsCard(
             }
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // Like the money, hours and shifts count what is over; "of N" under them is the whole period.
+                val upcoming = forecast?.upcoming?.isNotEmpty() == true
+                val minutes = forecast?.workedMinutes ?: summary.totalPaidMinutes
+                val shiftCount = forecast?.workedShiftCount ?: summary.shiftCount
                 RollingStat(
                     label = stringResource(R.string.hours),
-                    text = Formatters.decimalHours(summary.totalPaidMinutes, locale),
-                    value = summary.totalPaidMinutes,
+                    text = Formatters.decimalHours(minutes, locale),
+                    value = minutes,
                     color = onColor,
-                    modifier = Modifier.weight(1f),
+                    total = if (upcoming) Formatters.decimalHours(summary.totalPaidMinutes, locale) else null,
+                    modifier = Modifier.weight(1f).testTag(SUMMARY_HOURS_TAG),
                 )
                 RollingStat(
                     label = stringResource(R.string.shifts),
-                    text = summary.shiftCount.toString(),
-                    value = summary.shiftCount.toLong(),
+                    text = shiftCount.toString(),
+                    value = shiftCount.toLong(),
                     color = onColor,
-                    modifier = Modifier.weight(1f),
+                    total = if (upcoming) summary.shiftCount.toString() else null,
+                    modifier = Modifier.weight(1f).testTag(SUMMARY_SHIFTS_TAG),
                 )
                 RollingStat(
                     label = stringResource(R.string.average_rate),
@@ -435,20 +455,23 @@ private fun TotalsCard(
  * the rules behind the ⓘ.
  */
 @Composable
-private fun ForecastRows(forecast: MonthForecast, defaultCurrency: String, color: Color) {
-    val currency = forecast.forecast.sortedByValue().firstOrNull()?.first ?: defaultCurrency
+private fun ForecastRows(forecast: PeriodForecast, defaultCurrency: String, color: Color) {
+    val order = forecast.currencyOrder
+    val currency = order.firstOrNull() ?: defaultCurrency
     Column(Modifier.fillMaxWidth().testTag(SUMMARY_FORECAST_TAG)) {
         ForecastRow(
             label = stringResource(R.string.planned),
             detail = forecast.plannedShiftCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.planned_shifts, it, it) },
             amounts = forecast.planned,
             fallbackCurrency = currency,
+            order = order,
             color = color,
         )
         ForecastRow(
             label = stringResource(R.string.forecast),
             amounts = forecast.forecast,
             fallbackCurrency = currency,
+            order = order,
             color = color,
             info = stringResource(R.string.forecast_info),
         )
@@ -460,11 +483,16 @@ private fun ForecastRow(
     label: String,
     amounts: Amounts,
     fallbackCurrency: String,
+    order: List<String>,
     color: Color,
     detail: String? = null,
     info: String? = null,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        // With two currencies the figures stack: the space between the rows keeps each with its label.
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = if (order.size > 1) 6.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(label, style = MaterialTheme.typography.titleSmall, color = color)
@@ -478,12 +506,13 @@ private fun ForecastRow(
             style = MaterialTheme.typography.titleMedium,
             color = color,
             horizontalAlignment = Alignment.End,
+            order = order,
         )
     }
 }
 
 /**
- * One job of the "By job" group: earnings, hours/shifts/bonuses and its share of the total; in a month in progress
+ * One job of the "By job" group: earnings, hours/shifts/bonuses and its share of the total; in a period in progress
  * also how much of it is earned and how much still planned.
  */
 @Composable
@@ -504,7 +533,7 @@ private fun JobSummaryItem(
                 JobAvatar(summary.job)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(summary.job.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(summary.job.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val details = buildList {
                         if (summary.shiftCount > 0) {
                             add(hoursLabel(summary.paidMinutes))
@@ -537,6 +566,7 @@ private fun JobSummaryItem(
                         )
                     }
                 }
+                Spacer(Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(Formatters.money(summary.earningsGrosze, summary.currency, locale), style = MaterialTheme.typography.titleMedium)
                     ReceivedTag(summary.receivedPart, Modifier.padding(top = 2.dp))
@@ -561,6 +591,7 @@ private fun JobSummaryItem(
 @Composable
 private fun BreakdownItem(
     period: SummaryPeriod,
+    today: LocalDate,
     entry: BreakdownEntry,
     bar: Long,
     max: Long,
@@ -569,7 +600,6 @@ private fun BreakdownItem(
     modifier: Modifier = Modifier,
 ) {
     val locale = currentLocale()
-    val today = LocalDate.now()
     val isCurrent = when (period) {
         SummaryPeriod.WEEK -> entry.date == today
         else -> YearMonth.from(entry.date) == YearMonth.from(today)
@@ -580,7 +610,13 @@ private fun BreakdownItem(
     }
     val empty = entry.isEmpty
     val received = receivedLabel(entry.receivedPart)
-    val valueText = Formatters.amounts(entry.earnings, locale) + (received?.let { " · $it" } ?: "")
+    // What of the amount is still to come (just "Planned" when all of it is).
+    val planned = when {
+        entry.planned.isEmpty -> null
+        entry.allPlanned -> stringResource(R.string.planned)
+        else -> stringResource(R.string.planned_value, Formatters.amounts(entry.planned, locale))
+    }
+    val valueText = listOfNotNull(Formatters.amounts(entry.earnings, locale), received, planned).joinToString(" · ")
     val hoursText = hoursLabel(entry.paidMinutes)
     SegmentedItem(
         index = index,
@@ -591,12 +627,19 @@ private fun BreakdownItem(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label,
-                    style = if (isCurrent) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        label,
+                        style = if (isCurrent) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    // A month with received pay (year view) has its marker here, under the name: beside the amount it left a
+                    // long name no room.
+                    ReceivedTag(entry.receivedPart, Modifier.padding(top = 2.dp))
+                    if (planned != null) {
+                        Text(planned, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (entry.shiftCount > 0) {
                     Text(
                         hoursText,
@@ -605,8 +648,6 @@ private fun BreakdownItem(
                     )
                     Spacer(Modifier.width(12.dp))
                 }
-                // A month with received pay (year view) shows its marker before the amount.
-                ReceivedTag(entry.receivedPart, Modifier.padding(end = 8.dp))
                 Text(
                     if (empty) "—" else Formatters.amounts(entry.earnings, locale),
                     style = MaterialTheme.typography.titleSmall,
@@ -632,11 +673,14 @@ private fun BreakdownItem(
     }
 }
 
-/** Label + value whose digits roll when the value changes. */
+/** Label + value whose digits roll when the value changes; with [total], "of [total]" under it. */
 @Composable
-private fun RollingStat(label: String, text: String, value: Long, color: Color, modifier: Modifier = Modifier) {
+private fun RollingStat(label: String, text: String, value: Long, color: Color, modifier: Modifier = Modifier, total: String? = null) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = color.copy(alpha = 0.75f))
         RollingText(text = text, value = value, style = MaterialTheme.typography.titleLarge, color = color)
+        if (total != null) {
+            Text(stringResource(R.string.of_total, total), style = MaterialTheme.typography.labelMedium, color = color.copy(alpha = 0.75f))
+        }
     }
 }

@@ -16,6 +16,8 @@ import com.vkurylo.shifttracker.domain.model.ShiftWithJob
 import com.vkurylo.shifttracker.domain.model.ThemeMode
 import com.vkurylo.shifttracker.domain.model.UserPreferences
 import com.vkurylo.shifttracker.domain.repository.BonusRepository
+import com.vkurylo.shifttracker.domain.repository.DeletedJob
+import com.vkurylo.shifttracker.domain.repository.JobEntries
 import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.domain.repository.PreferencesRepository
 import com.vkurylo.shifttracker.domain.repository.ShiftRepository
@@ -102,8 +104,9 @@ class ReceivedPayTotalsTest {
         override suspend fun getJob(id: Long): Job? = null
         override suspend fun upsert(job: Job): Long = 0
         override suspend fun save(job: Job, pay: PaySettings): Long = 0
-        override suspend fun delete(job: Job) = Unit
-        override suspend fun shiftCount(jobId: Long): Int = 0
+        override suspend fun delete(job: Job): DeletedJob? = null
+        override suspend fun restore(deleted: DeletedJob) = Unit
+        override suspend fun entries(jobId: Long) = JobEntries()
         override suspend fun entryCount(jobId: Long): Int = 0
         override suspend fun latestCurrency(): String? = null
     }

@@ -175,7 +175,8 @@ object ShiftCalculator {
      * currency; jobs are sorted by currency (the biggest total first), then by earnings (highest first).
      *
      * [salaryMonths] are the whole months the period covers (none for a week): each job of [jobs] paid a
-     * fixed salary in such a month adds it once, even in a month without entries of its own (leave).
+     * fixed salary in such a month adds it once, even in a month without entries of its own (leave), unless
+     * [salaryCounts] leaves that job's month out.
      */
     fun summarize(
         shifts: List<ShiftWithJob>,
@@ -183,8 +184,11 @@ object ShiftCalculator {
         jobs: List<Job> = emptyList(),
         salaryMonths: List<YearMonth> = emptyList(),
         mode: EarningsMode = EarningsMode.GROSS,
+        salaryCounts: (Job, YearMonth) -> Boolean = { _, _ -> true },
     ): MonthSummary {
-        val salaries = jobs.associate { job -> job.id to salaryMonths.sumOf { salary(job, it, mode) } }.filterValues { it > 0 }
+        val salaries = jobs.associate { job ->
+            job.id to salaryMonths.filter { salaryCounts(job, it) }.sumOf { salary(job, it, mode) }
+        }.filterValues { it > 0 }
         if (shifts.isEmpty() && bonuses.isEmpty() && salaries.isEmpty()) return MonthSummary.EMPTY
         val shiftsByJob = shifts.groupBy { it.job.id }
         val bonusesByJob = bonuses.groupBy { it.job.id }

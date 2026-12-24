@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,9 +51,35 @@ fun Job.composeColor(): Color = Color(color)
 /** Readable content color on top of a job color. */
 fun Color.onColor(): Color = if (luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
 
+/**
+ * A job's colour as a small dot. On a [background] the colour hardly stands out from (yellow in the light theme, brown
+ * in the dark one) it gets a thin [outline].
+ */
 @Composable
-fun JobColorDot(color: Color, modifier: Modifier = Modifier, size: Dp = 10.dp) {
-    Box(modifier.size(size).clip(CircleShape).background(color))
+fun JobColorDot(
+    color: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 10.dp,
+    background: Color = MaterialTheme.colorScheme.surface,
+    outline: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val needsOutline = contrast(color, background) < MIN_DOT_CONTRAST
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(color)
+            .then(if (needsOutline) Modifier.border(1.dp, outline, CircleShape) else Modifier),
+    )
+}
+
+/** What WCAG asks of graphics against what is next to them. */
+internal const val MIN_DOT_CONTRAST = 3f
+
+/** WCAG contrast ratio of two opaque colours, 1..21. */
+internal fun contrast(a: Color, b: Color): Float {
+    val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
+    return (light + 0.05f) / (dark + 0.05f)
 }
 
 /** Circular avatar with the job's first letter, tinted with the job color. */

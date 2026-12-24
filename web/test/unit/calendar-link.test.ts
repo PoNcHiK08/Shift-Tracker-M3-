@@ -23,13 +23,15 @@ describe('calendar link', () => {
     expect(isLinked('gcal-off:abc123:evt')).toBe(false);
   });
 
-  test('only a change detaches: the link alone, or nothing, keeps it', () => {
+  test('another day, time or job detaches; a break, note or rate does not', () => {
     const stored: ShiftValues = {
       jobId: 'j', date: 20_000, start: 960, end: 90, breakMinutes: 0, rate: 3100n, note: null, externalUid: 'gcal:a:e',
       secondRate: { rate: 3500n, from: 1320, to: 360 },
     };
     expect(editedShift(stored, { ...stored, secondRate: { ...stored.secondRate! } }).externalUid).toBe('gcal:a:e');
-    expect(editedShift(stored, { ...stored, breakMinutes: 15 }).externalUid).toBe('gcal-off:a:e');
-    expect(editedShift(stored, { ...stored, secondRate: null }).externalUid).toBe('gcal-off:a:e');
+    expect(editedShift(stored, { ...stored, breakMinutes: 15, note: 'x', rate: 3200n, secondRate: null }).externalUid).toBe('gcal:a:e');
+    for (const change of [{ date: 20_001 }, { start: 900 }, { end: 120 }, { jobId: 'k' }]) {
+      expect(editedShift(stored, { ...stored, ...change }).externalUid).toBe('gcal-off:a:e');
+    }
   });
 });

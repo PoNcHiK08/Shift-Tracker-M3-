@@ -70,7 +70,7 @@ class WidgetRepositoryTest {
     @Test
     fun aWriteProducesANewStateInTheAppLanguage() = runBlocking {
         val empty = repository.models { now }.first().state
-        assertEquals("Додайте першу роботу", empty.emptyMessage)
+        assertEquals("Додай першу роботу", empty.emptyMessage)
 
         val job = db.jobDao().upsert(com.vkurylo.shifttracker.data.local.JobEntity(name = "Kawiarnia", hourlyRateGrosze = 3000, color = 1))
         shifts.upsert(Shift(jobId = job, date = now.toLocalDate(), start = LocalTime.of(10, 0), end = LocalTime.of(18, 0), hourlyRateGrosze = 3000))

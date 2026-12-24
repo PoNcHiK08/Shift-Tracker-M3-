@@ -3,6 +3,9 @@ package com.vkurylo.shifttracker.ui.jobs
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -20,6 +23,8 @@ import com.vkurylo.shifttracker.data.repository.RoomJobRepository
 import com.vkurylo.shifttracker.data.repository.RoomShiftRepository
 import com.vkurylo.shifttracker.domain.model.Job
 import com.vkurylo.shifttracker.domain.model.Shift
+import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
+import com.vkurylo.shifttracker.ui.components.SnackbarController
 import com.vkurylo.shifttracker.ui.theme.ShiftTrackerTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,9 +80,13 @@ class JobEditorInfoTest {
             shifts.upsert(Shift(jobId = job, date = LocalDate.of(2026, 3, 5), start = LocalTime.of(8, 0), end = LocalTime.of(16, 0), hourlyRateGrosze = 3_000))
             job
         }
-        val vm = JobsViewModel(jobs)
+        val vm = JobsViewModel(jobs, CoroutineScope(Dispatchers.Unconfined))
         scope.launch { vm.uiState.collect {} }
-        composeRule.setContent { ShiftTrackerTheme(darkTheme = false, dynamicColor = false) { JobsScreen(onBack = {}, viewModel = vm) } }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalSnackbarController provides SnackbarController(SnackbarHostState(), rememberCoroutineScope())) {
+                ShiftTrackerTheme(darkTheme = false, dynamicColor = false) { JobsScreen(onBack = {}, viewModel = vm) }
+            }
+        }
         settle { vm.uiState.value.jobs.isNotEmpty() }
         composeRule.runOnUiThread { vm.startEdit(vm.uiState.value.jobs.single { it.id == id }) }
         settle { vm.uiState.value.editing != null && vm.uiState.value.currencyLocked }

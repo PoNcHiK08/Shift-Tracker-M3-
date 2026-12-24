@@ -42,8 +42,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * A shift imported from the phone's calendar and then changed in the app is the user's own: the calendar no longer
- * updates or removes it. Opened and saved unchanged, it stays linked; deleted in the app, it is not brought back.
+ * A shift imported from the phone's calendar and then given another day, time or job in the app is the user's own: the
+ * calendar no longer updates or removes it. Saved unchanged, or with another break, note or rate only, it stays linked;
+ * deleted in the app, it is not brought back.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -142,12 +143,39 @@ class EditShiftCalendarLinkTest {
     }
 
     @Test
-    fun aNoteOnlyAlsoDetachesIt() {
+    fun aBreakAndANoteLeaveItLinkedAndANewTimeInTheCalendarKeepsThem() {
         val imported = importEvent("16:00", "23:00")
         val vm = editor(imported.id)
-        vm.setNote("zamiana z Olą")
+        vm.setNote("kasa 2")
+        vm.setBreak("30")
         vm.save()
-        idle { stored(imported.id)?.note == "zamiana z Olą" }
+        idle { stored(imported.id)?.note == "kasa 2" }
+        assertTrue(CalendarLink.isLinked(stored(imported.id)!!.externalUid))
+
+        val moved = importEvent("17:00", "23:30")
+        assertEquals(imported.id, moved.id)
+        assertEquals(LocalTime.of(17, 0) to LocalTime.of(23, 30), moved.start to moved.end)
+        assertEquals(30, moved.unpaidBreakMinutes)
+        assertEquals("kasa 2", moved.note)
+        assertTrue(CalendarLink.isLinked(moved.externalUid))
+    }
+
+    @Test
+    fun anotherDayOrJobDetachesItLikeAnotherTime() {
+        val other = runBlocking { jobs.upsert(Job(name = "Kawiarnia", hourlyRateGrosze = 3000, color = 2)) }
+        val imported = importEvent("16:00", "23:00")
+        val vm = editor(imported.id)
+        idle { vm.uiState.value.jobs.size == 2 }
+        vm.selectJob(vm.uiState.value.jobs.single { it.id == other })
+        vm.save()
+        idle { stored(imported.id)?.jobId == other }
+        assertFalse(CalendarLink.isLinked(stored(imported.id)!!.externalUid))
+
+        runBlocking { shifts.upsert(imported) }
+        val again = editor(imported.id)
+        again.setDate(today.plusDays(1))
+        again.save()
+        idle { stored(imported.id)?.date == today.plusDays(1) }
         assertFalse(CalendarLink.isLinked(stored(imported.id)!!.externalUid))
     }
 

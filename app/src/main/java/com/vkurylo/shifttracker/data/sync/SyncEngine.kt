@@ -117,8 +117,17 @@ class SyncEngine @Inject constructor(
     /**
      * Carries out the user's (or [prepareSignIn]'s) [choice], links this phone's data to [account] and syncs
      * ([onWritten] as for [sync]).
+     *
+     * Whatever needs the cloud comes first: when it can't be reached, this phone's data and its link stay as they
+     * were. Taking the account's data replaces this phone's only once all of it is here.
      */
     suspend fun completeSignIn(account: CloudAccount, choice: SignInChoice, onWritten: suspend (Int) -> Unit = {}): SyncResult = mutex.withLock {
+        if (choice == SignInChoice.CONTINUE) {
+            state.update { it.copy(boundEmail = account.email ?: it.boundEmail) }
+            return@withLock syncLocked(Int.MAX_VALUE, onWritten)
+        }
+        val meta = remote.ensureMeta(account.uid, CloudMeta(epoch = newSyncId()))
+        val linked = SyncState(boundUid = account.uid, boundEmail = account.email, epoch = meta.epoch, lastSyncedAt = state.get().lastSyncedAt)
         when (choice) {
             SignInChoice.CONTINUE, SignInChoice.DOWNLOAD -> Unit
             SignInChoice.UPLOAD -> db.withTransaction { markAllDirty() }
@@ -130,16 +139,16 @@ class SyncEngine @Inject constructor(
                 }
             }
             SignInChoice.USE_CLOUD_ONLY -> {
+                val changes = remote.changesSince(account.uid, null)
                 safetyBackup.save(SafetyBackup.Reason.BEFORE_TAKING_CLOUD_DATA)
-                db.withTransaction { deleteEverything() }
+                val download = apply(account.uid, changes, replacing = true)
+                state.update { linked.copy(cursor = changes.newestServerTime, format = SYNC_FORMAT) }
+                val result = syncLocked(Int.MAX_VALUE, onWritten)
+                return@withLock if (result !is SyncResult.Synced) result
+                else result.copy(downloaded = result.downloaded + download.applied, skipped = result.skipped + download.skipped)
             }
         }
-        if (choice == SignInChoice.CONTINUE) {
-            state.update { it.copy(boundEmail = account.email ?: it.boundEmail) }
-        } else {
-            val meta = remote.ensureMeta(account.uid, CloudMeta(epoch = newSyncId()))
-            state.update { SyncState(boundUid = account.uid, boundEmail = account.email, epoch = meta.epoch, lastSyncedAt = it.lastSyncedAt) }
-        }
+        state.update { linked }
         syncLocked(Int.MAX_VALUE, onWritten)
     }
 
@@ -207,7 +216,8 @@ class SyncEngine @Inject constructor(
 
     private class Download(val applied: Int, val skipped: Int)
 
-    private suspend fun apply(uid: String, changes: RemoteChanges): Download {
+    /** With [replacing] the changes are all of the account's data, taken instead of this phone's (one transaction). */
+    private suspend fun apply(uid: String, changes: RemoteChanges, replacing: Boolean = false): Download {
         val jobs = changes.jobs.filter { it.isUsable() }
         val shifts = changes.shifts.filter { it.isUsable() }
         val bonuses = changes.bonuses.filter { it.isUsable() }
@@ -219,11 +229,15 @@ class SyncEngine @Inject constructor(
         // this phone doesn't have it): fetch those jobs first.
         val inBatch = jobs.mapTo(HashSet()) { it.syncId }
         val missing = (shifts.map { it.jobSyncId } + bonuses.map { it.jobSyncId } + payouts.map { it.jobSyncId })
-            .filterTo(HashSet()) { it !in inBatch && jobDao.getBySyncId(it) == null }
+            .filterTo(HashSet()) { it !in inBatch && (replacing || jobDao.getBySyncId(it) == null) }
         val parents = if (missing.isEmpty()) emptyList() else remote.jobs(uid, missing).filter { it.isUsable() }
 
         var applied = 0
+        // Unlinked while the data changes hands: were the app killed right after, the old account's link must not
+        // take the new account's data for its own (the next sign-in asks instead).
+        if (replacing) state.update { SyncState(lastSyncedAt = it.lastSyncedAt) }
         db.withTransaction {
+            if (replacing) deleteEverything()
             for (record in parents + jobs + shifts + bonuses + payouts) {
                 when (applyRecord(record)) {
                     Applied.CHANGED -> applied++

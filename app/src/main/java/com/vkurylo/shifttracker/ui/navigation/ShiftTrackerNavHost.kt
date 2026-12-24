@@ -257,12 +257,21 @@ fun ShiftTrackerNavHost(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    // Keep snackbars above the floating bar on the home screen.
-                    .padding(bottom = if (onHome) homeBarClearance(FloatingBarHeight) else 0.dp),
+                    // Keep snackbars above the floating bar on the home screen and above "Add job".
+                    .padding(
+                        bottom = when {
+                            onHome -> homeBarClearance(FloatingBarHeight)
+                            rootEntry?.destination?.hasRoute(JobsRoute::class) == true -> FAB_CLEARANCE
+                            else -> 0.dp
+                        },
+                    ),
             )
         }
     }
 }
+
+/** A floating action button (56 dp) and the gap under it. */
+private val FAB_CLEARANCE = 72.dp
 
 @Composable
 private fun HomeScreen(rootNav: NavHostController, transitions: M3Transitions, calendarRequests: Int = 0) {

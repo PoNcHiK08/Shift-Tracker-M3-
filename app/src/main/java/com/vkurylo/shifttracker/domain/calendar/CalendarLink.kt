@@ -8,8 +8,9 @@ import java.util.UUID
  * the field a .ics import keeps the event's UID in, so it reaches the cloud, the web app and backups as it is.
  *
  * - `gcal:<calendar key>:<event key>`: linked. Each import brings the event's day, times and job.
- * - `gcal-off:<calendar key>:<event key>`: detached. The user changed (or deleted) the shift by hand: the calendar
- *   no longer updates or deletes it, and the event is never imported again.
+ * - `gcal-off:<calendar key>:<event key>`: detached. The user gave the shift another day, time or job by hand, or
+ *   deleted it: the calendar no longer updates or deletes it, and the event is never imported again. A break, note or
+ *   rate set by hand doesn't detach it: the calendar has none of these, and an import keeps them.
  *
  * Both keys are the same on every phone with the same Google calendar (see CalendarSource), so phones don't
  * double each other's imports. Anything else in `externalUid` (nothing, or a .ics UID) is not a calendar import's.

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.model.Amounts
 import com.vkurylo.shifttracker.domain.model.MonthSummary
 import com.vkurylo.shifttracker.ui.util.RECEIVED_TAG
@@ -56,7 +56,7 @@ class MonthStripLayoutTest {
     )
     private val total = Formatters.money(summary.totalEarnings["PLN"], "PLN", Locale.US)
 
-    private fun show(fontScale: Float, summary: MonthSummary = this.summary, forecast: MonthForecast? = null, line: ForecastLine = ForecastLine.NONE) {
+    private fun show(fontScale: Float, summary: MonthSummary = this.summary, forecast: PeriodForecast? = null, line: ForecastLine = ForecastLine.NONE) {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -208,10 +208,12 @@ class MonthStripLayoutTest {
     // --- What is earned so far, and the forecast line under it -------------------------------------------------
 
     /** 1 477 zł for the month: 655 zł earned, 822 zł still planned. */
-    private val forecast = MonthForecast(
-        month = YearMonth.of(2026, 11),
+    private val forecast = PeriodForecast(
+        from = LocalDate.of(2026, 11, 1),
+        to = LocalDate.of(2026, 11, 30),
         total = summary,
         plannedPart = summary.copy(shiftEarnings = Amounts.of("PLN", 82_200), bonuses = Amounts.EMPTY, shiftCount = 3, bonusCount = 0),
+        upcoming = emptyList(),
         nextChangeAt = null,
         today = LocalDate.of(2026, 11, 15),
     )

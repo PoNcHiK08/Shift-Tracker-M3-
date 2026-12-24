@@ -117,7 +117,7 @@ class DoubleSaveTest {
 
     @Test
     fun aNewJobSavedTwiceInARowIsStoredOnce() {
-        val jobsScreen = JobsViewModel(jobs)
+        val jobsScreen = JobsViewModel(jobs, CoroutineScope(Dispatchers.Unconfined))
         val job = Job(name = "Sklep", hourlyRateGrosze = 3100, color = 2)
 
         jobsScreen.save(job, PaySettings())

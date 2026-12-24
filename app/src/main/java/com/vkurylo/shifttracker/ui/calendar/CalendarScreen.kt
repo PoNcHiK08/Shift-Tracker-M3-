@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -94,12 +92,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkurylo.shifttracker.R
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import com.vkurylo.shifttracker.ui.util.ReceivedTag
 import com.vkurylo.shifttracker.ui.util.earningsModeLabel
 import com.vkurylo.shifttracker.ui.util.EarningsModeTag
 import com.vkurylo.shifttracker.ui.util.LocalEarningsDisplay
-import com.vkurylo.shifttracker.domain.calc.MonthForecast
+import com.vkurylo.shifttracker.domain.calc.PeriodForecast
 import com.vkurylo.shifttracker.domain.calc.ShiftCalculator
 import com.vkurylo.shifttracker.domain.model.Currencies
 import com.vkurylo.shifttracker.domain.model.Amounts
@@ -118,6 +116,7 @@ import com.vkurylo.shifttracker.ui.components.RollingText
 import com.vkurylo.shifttracker.ui.components.SegmentedListDefaults
 import com.vkurylo.shifttracker.ui.components.ShiftCard
 import com.vkurylo.shifttracker.ui.components.composeColor
+import com.vkurylo.shifttracker.ui.components.shrinkToFitWidth
 import com.vkurylo.shifttracker.ui.navigation.SharedKeys
 import com.vkurylo.shifttracker.ui.navigation.sharedContainer
 import com.vkurylo.shifttracker.ui.theme.expressiveClickable
@@ -125,6 +124,7 @@ import com.vkurylo.shifttracker.ui.util.Formatters
 import com.vkurylo.shifttracker.ui.util.WeekDays
 import com.vkurylo.shifttracker.ui.util.currentLocale
 import com.vkurylo.shifttracker.ui.util.hoursLabel
+import com.vkurylo.shifttracker.ui.util.rememberToday
 import com.vkurylo.shifttracker.ui.util.shiftsCountLabel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -168,6 +168,13 @@ fun CalendarScreen(
         scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, PAGE_COUNT - 1)) }
     }
 
+    // A new day started while the app stayed open or in memory: the calendar moves on with it, unless the user was
+    // looking at another day.
+    val today = rememberToday()
+    LaunchedEffect(today) {
+        if (viewModel.dayStarted(today) && visibleMonth != YearMonth.from(today)) goToMonth(YearMonth.from(today))
+    }
+
     var showMonthBonuses by rememberSaveable { mutableStateOf(false) }
     // Every bonus of the visible month, for a day or for the whole month.
     val monthAllBonuses = bonusesOfMonth(state.month, state.monthBonuses, state.bonusesByDate)
@@ -201,8 +208,8 @@ fun CalendarScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_month))
                     }
                     IconButton(onClick = {
-                        goToMonth(YearMonth.now())
-                        viewModel.selectDate(LocalDate.now())
+                        goToMonth(YearMonth.from(today))
+                        viewModel.selectDate(today)
                     }) {
                         Icon(Icons.Filled.Today, stringResource(R.string.today))
                     }
@@ -243,6 +250,7 @@ fun CalendarScreen(
                         val month = baseMonth.plusMonths((page - INITIAL_PAGE).toLong())
                         MonthGrid(
                             month = month,
+                            today = today,
                             shiftsByDate = state.shiftsByDate,
                             bonusDates = state.bonusesByDate.keys,
                             selectedDate = state.selectedDate,
@@ -270,6 +278,7 @@ fun CalendarScreen(
                     item(key = "day") {
                         DayPanel(
                             date = state.selectedDate,
+                            today = today,
                             shiftsByDate = state.shiftsByDate,
                             bonusesByDate = state.bonusesByDate,
                             onAddShift = { onAddShift(state.selectedDate) },
@@ -321,6 +330,7 @@ private fun WeekdayHeader() {
 @Composable
 private fun MonthGrid(
     month: YearMonth,
+    today: LocalDate,
     shiftsByDate: Map<LocalDate, List<ShiftWithJob>>,
     bonusDates: Set<LocalDate>,
     selectedDate: LocalDate,
@@ -328,7 +338,6 @@ private fun MonthGrid(
     modifier: Modifier = Modifier,
 ) {
     val leadingBlanks = month.atDay(1).dayOfWeek.value - 1 // Monday = 1
-    val today = LocalDate.now()
 
     Column(modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         // Always 6 rows so the pager height never jumps. Rows are a little flatter than square (the
@@ -447,7 +456,7 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyLarge,
+                style = dayNumberStyle(),
                 fontWeight = if (isSelected || isToday || hasEntries) FontWeight.SemiBold else FontWeight.Normal,
                 color = content,
             )
@@ -459,8 +468,13 @@ private fun DayCell(
                 jobColors.take(3).forEach { color ->
                     JobColorDot(
                         color = color,
-                        size = 6.dp,
-                        modifier = if (isSelected) Modifier.border(1.dp, colors.onPrimary, CircleShape) else Modifier,
+                        size = 7.dp,
+                        background = when {
+                            isSelected -> colors.primary
+                            isToday -> colors.primaryContainer
+                            else -> colors.surfaceContainerHighest
+                        },
+                        outline = content,
                     )
                 }
                 if (hasBonus) {
@@ -472,6 +486,24 @@ private fun DayCell(
 }
 
 /**
+ * The day's number. The cell's size comes from the screen, not the font, so with a big font the number takes no more
+ * height than the cell has: the dots under it stay whole.
+ */
+@Composable
+private fun dayNumberStyle(): TextStyle {
+    val style = MaterialTheme.typography.bodyLarge
+    return with(LocalDensity.current) {
+        style.copy(
+            fontSize = minOf(style.fontSize.toDp(), DAY_NUMBER_MAX).toSp(),
+            lineHeight = minOf(style.lineHeight.toDp(), DAY_NUMBER_LINE_MAX).toSp(),
+        )
+    }
+}
+
+private val DAY_NUMBER_MAX = 21.dp
+private val DAY_NUMBER_LINE_MAX = 24.dp
+
+/**
  * Bento panel with the selected day: its total, shift/bonus cards (each expands into its editor)
  * and the add actions. Lives in the screen itself (not a bottom sheet window), so tapping through
  * days is instant and the cards can fly into the editors with a shared-element transition.
@@ -480,6 +512,7 @@ private fun DayCell(
 @Composable
 private fun DayPanel(
     date: LocalDate,
+    today: LocalDate,
     shiftsByDate: Map<LocalDate, List<ShiftWithJob>>,
     bonusesByDate: Map<LocalDate, List<BonusWithJob>>,
     onAddShift: () -> Unit,
@@ -528,7 +561,7 @@ private fun DayPanel(
                             Text(
                                 text = if (dayShifts.isEmpty()) {
                                     // The only line a day without shifts has: no icon row below it.
-                                    stringResource(emptyDayLabel(d, LocalDate.now()))
+                                    stringResource(emptyDayLabel(d, today))
                                 } else {
                                     "${hoursLabel(dayShifts.sumOf { it.shift.paidMinutes })} · ${shiftsCountLabel(dayShifts.size)}"
                                 },
@@ -657,13 +690,15 @@ internal fun MonthStrip(
      * The month split by time: the tile then shows what is earned so far, and [forecastLine] under it. Without it
      * the tile shows [summary]'s total.
      */
-    forecast: MonthForecast? = null,
+    forecast: PeriodForecast? = null,
     forecastLine: ForecastLine = ForecastLine.NONE,
 ) {
     val locale = currentLocale()
     val colors = MaterialTheme.colorScheme
     val outer = 20.dp
     val inner = 4.dp
+    // Like the money, hours and shifts count what is over; "of N" under them is the whole month.
+    val upcoming = forecast?.upcoming?.isNotEmpty() == true
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Tile(
             container = colors.primaryContainer,
@@ -679,7 +714,7 @@ internal fun MonthStrip(
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onPrimaryContainer,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.shrinkToFitWidth(),
             )
             // The amount, and right of it the "Received" tag when the month counts what arrived for a job instead
             // of its calculated pay. The amount is measured first at full width, so it is never squeezed; when the
@@ -693,6 +728,7 @@ internal fun MonthStrip(
                 RollingAmounts(
                     amounts = forecast?.earned ?: summary.totalEarnings,
                     fallbackCurrency = defaultCurrency,
+                    order = forecast?.currencyOrder,
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = colors.onPrimaryContainer,
                     modifier = Modifier.testTag(MONTH_TILE_AMOUNT),
@@ -707,26 +743,40 @@ internal fun MonthStrip(
             shape = RoundedCornerShape(inner),
             modifier = Modifier.weight(1f).fillMaxHeight().testTag(MONTH_TILE_HOURS),
         ) {
-            Text(stringResource(R.string.hours), style = MaterialTheme.typography.labelSmall, color = colors.onSecondaryContainer)
+            Text(
+                stringResource(R.string.hours),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSecondaryContainer,
+                maxLines = 1,
+                modifier = Modifier.shrinkToFitWidth(),
+            )
             RollingText(
-                text = Formatters.decimalHours(summary.totalPaidMinutes, locale),
-                value = summary.totalPaidMinutes,
+                text = Formatters.decimalHours(forecast?.workedMinutes ?: summary.totalPaidMinutes, locale),
+                value = forecast?.workedMinutes ?: summary.totalPaidMinutes,
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = colors.onSecondaryContainer,
             )
+            if (upcoming) OfTotal(Formatters.decimalHours(summary.totalPaidMinutes, locale), colors.onSecondaryContainer)
         }
         Tile(
             container = colors.tertiaryContainer,
             shape = RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
             modifier = Modifier.weight(0.85f).fillMaxHeight().testTag(MONTH_TILE_SHIFTS),
         ) {
-            Text(stringResource(R.string.shifts), style = MaterialTheme.typography.labelSmall, color = colors.onTertiaryContainer)
+            Text(
+                stringResource(R.string.shifts),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onTertiaryContainer,
+                maxLines = 1,
+                modifier = Modifier.shrinkToFitWidth(),
+            )
             RollingText(
-                text = summary.shiftCount.toString(),
-                value = summary.shiftCount.toLong(),
+                text = (forecast?.workedShiftCount ?: summary.shiftCount).toString(),
+                value = (forecast?.workedShiftCount ?: summary.shiftCount).toLong(),
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = colors.onTertiaryContainer,
             )
+            if (upcoming) OfTotal(summary.shiftCount.toString(), colors.onTertiaryContainer)
         }
     }
 }
@@ -736,16 +786,29 @@ internal fun MonthStrip(
  * is there in every month, empty in a past one, so the strip is as tall every month and the grid below never moves.
  */
 @Composable
-private fun MonthForecastLine(forecast: MonthForecast, line: ForecastLine, defaultCurrency: String, color: Color) {
+private fun MonthForecastLine(forecast: PeriodForecast, line: ForecastLine, defaultCurrency: String, color: Color) {
     val style = MaterialTheme.typography.labelMedium
     val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
     Box(Modifier.fillMaxWidth().heightIn(min = lineHeight).testTag(MONTH_TILE_FORECAST), contentAlignment = Alignment.CenterStart) {
         when (line) {
             ForecastLine.FORECAST -> RollingAmountsLabel(R.string.forecast_value, forecast.forecast, defaultCurrency, style, color = color)
-            ForecastLine.PLANNED -> RollingAmountsLabel(R.string.planned_value, forecast.planned, defaultCurrency, style, color = color)
+            ForecastLine.PLANNED ->
+                RollingAmountsLabel(R.string.planned_value, forecast.planned, defaultCurrency, style, color = color, order = forecast.currencyOrder)
             ForecastLine.NONE -> Unit
         }
     }
+}
+
+/** "of 160,5" under a figure that counts what is over: the whole period's, planned included. */
+@Composable
+private fun OfTotal(total: String, color: Color) {
+    Text(
+        stringResource(R.string.of_total, total),
+        style = MaterialTheme.typography.labelMedium,
+        color = color.copy(alpha = 0.8f),
+        maxLines = 1,
+        modifier = Modifier.shrinkToFitWidth(),
+    )
 }
 
 @Composable

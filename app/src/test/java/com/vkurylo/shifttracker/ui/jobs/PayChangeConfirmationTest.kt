@@ -37,7 +37,7 @@ class PayChangeConfirmationTest {
         .allowMainThreadQueries()
         .build()
     private val jobs = RoomJobRepository(db, db.jobDao(), db.paySettingsDao(), JobDetailsSource(db.paySettingsDao()))
-    private val viewModel = JobsViewModel(jobs)
+    private val viewModel = JobsViewModel(jobs, CoroutineScope(Dispatchers.Unconfined))
     private val watching = CoroutineScope(Dispatchers.Unconfined).launch { viewModel.uiState.collect {} }
 
     private val jul = YearMonth.of(2026, 7)

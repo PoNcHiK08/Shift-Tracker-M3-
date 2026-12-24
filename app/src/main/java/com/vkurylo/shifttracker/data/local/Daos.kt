@@ -108,6 +108,31 @@ interface JobDao {
     @Query("SELECT COUNT(*) FROM shifts WHERE job_id = :jobId AND deleted = 0")
     suspend fun shiftCount(jobId: Long): Int
 
+    @Query("SELECT COUNT(*) FROM bonuses WHERE job_id = :jobId AND deleted = 0")
+    suspend fun bonusCount(jobId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM payouts WHERE job_id = :jobId AND deleted = 0")
+    suspend fun payoutCount(jobId: Long): Int
+
+    @Query("SELECT id FROM shifts WHERE job_id = :jobId AND deleted = 0")
+    suspend fun liveShiftIds(jobId: Long): List<Long>
+
+    @Query("SELECT id FROM bonuses WHERE job_id = :jobId AND deleted = 0")
+    suspend fun liveBonusIds(jobId: Long): List<Long>
+
+    @Query("SELECT id FROM payouts WHERE job_id = :jobId AND deleted = 0")
+    suspend fun livePayoutIds(jobId: Long): List<Long>
+
+    /** Undeletes these shifts of the job, each at `max(its updated_at + 1, at)`; the same for bonuses and payouts below. */
+    @Query("UPDATE shifts SET deleted = 0, dirty = 1, updated_at = MAX(updated_at + 1, :at) WHERE id IN (:ids) AND job_id = :jobId AND deleted = 1")
+    suspend fun restoreShifts(jobId: Long, ids: List<Long>, at: Long)
+
+    @Query("UPDATE bonuses SET deleted = 0, dirty = 1, updated_at = MAX(updated_at + 1, :at) WHERE id IN (:ids) AND job_id = :jobId AND deleted = 1")
+    suspend fun restoreBonuses(jobId: Long, ids: List<Long>, at: Long)
+
+    @Query("UPDATE payouts SET deleted = 0, dirty = 1, updated_at = MAX(updated_at + 1, :at) WHERE id IN (:ids) AND job_id = :jobId AND deleted = 1")
+    suspend fun restorePayouts(jobId: Long, ids: List<Long>, at: Long)
+
     /** Shifts, bonuses and payouts of the job (what keeps its currency from changing). */
     @Query(
         "SELECT (SELECT COUNT(*) FROM shifts WHERE job_id = :jobId AND deleted = 0) + " +

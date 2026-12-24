@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,6 +87,7 @@ private fun EntryContainer(
  * A shift as a card. It is one end of a container transform: tapping it grows the card into the
  * full-screen editor (and the editor shrinks back into it on close / predictive back).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShiftCard(
     item: ShiftWithJob,
@@ -96,10 +99,8 @@ fun ShiftCard(
     val locale = currentLocale()
     val mode = LocalEarningsDisplay.current.mode
     val shift = item.shift
-    val details = buildList {
-        add("${Formatters.time(shift.start)}–${Formatters.time(shift.end)}")
-        if (shift.unpaidBreakMinutes > 0) add(stringResource(R.string.break_short, shift.unpaidBreakMinutes))
-    }.joinToString(" · ")
+    val time = "${Formatters.time(shift.start)}–${Formatters.time(shift.end)}"
+    val breakText = if (shift.unpaidBreakMinutes > 0) stringResource(R.string.break_short, shift.unpaidBreakMinutes) else null
 
     EntryContainer(
         key = SharedKeys.shift(shift.id),
@@ -119,16 +120,25 @@ fun ShiftCard(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(item.job.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Time, moon and break wrap as wholes: the time never breaks in the middle and the moon always has its place.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (breakText != null && !shift.isOvernight) "$time ·" else time,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.shrinkToFitWidth(),
+                )
                 if (shift.isOvernight) {
-                    Spacer(Modifier.width(6.dp))
                     Icon(
                         Icons.Filled.NightsStay,
                         contentDescription = stringResource(R.string.overnight_shift),
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.tertiary,
                     )
+                }
+                if (breakText != null) {
+                    Text(breakText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (!shift.note.isNullOrBlank()) {

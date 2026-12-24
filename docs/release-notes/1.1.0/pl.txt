@@ -1,5 +1,5 @@
 Shift Tracker 1.1.0
 • Nowość: import z kalendarza. Włącz go w Ustawieniach, wybierz kalendarz (np. „Zmiany” z Kalendarza Google), a zmiany pojawią się same. Wydarzenie z nazwą pracy w tytule (np. „BK”) trafia do niej, pozostałe do domyślnej pracy.
 • Wydarzenie przez północ to jedna zmiana. Nowa godzina aktualizuje zmianę, usunięte wydarzenie ją usuwa.
-• Zmiany wpisane ręcznie zostają nietknięte; edytowana zmiana przestaje śledzić kalendarz.
+• Zmiany wpisane ręcznie zostają nietknięte; przesunięta zmiana przestaje śledzić kalendarz.
 • Pociągnij listę w dół, by odświeżyć.

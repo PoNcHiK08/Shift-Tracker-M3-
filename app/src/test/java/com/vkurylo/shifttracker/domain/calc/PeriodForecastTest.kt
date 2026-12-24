@@ -32,7 +32,7 @@ import java.util.TimeZone
  * app counts, worked out by the same rules as the month totals; time moves money from planned to earned and never
  * changes the forecast. Warsaw time: clocks go back on 25 October 2026 (03:00 → 02:00).
  */
-class MonthForecastTest {
+class PeriodForecastTest {
     private val warsaw = ZoneId.of("Europe/Warsaw")
     private lateinit var previousZone: TimeZone
 
@@ -90,7 +90,7 @@ class MonthForecastTest {
         mode: EarningsMode = EarningsMode.GROSS,
         month: YearMonth = november,
         jobs: List<Job> = hourly,
-    ) = MonthForecast.of(month, shifts, bonuses, jobs, mode, payouts, now, warsaw)
+    ) = PeriodForecast.of(month, shifts, bonuses, jobs, mode, payouts, now, warsaw)
 
     @Test
     fun `a shift is earned once it has ended, one going on now is planned, and the forecast never moves`() {
@@ -297,5 +297,56 @@ class MonthForecastTest {
             assertEquals(f.forecast["PLN"], f.earned["PLN"] + f.planned["PLN"])
         }
         assertEquals("all earned once the month is over", forecasts.last().forecast, forecasts.last().earned)
+    }
+
+    @Test
+    fun `a year counts the salaries of the months over as earned and settles only the months with received pay`() {
+        val year = 2026
+        val shifts = listOf(
+            shift(1, bar, LocalDate.of(year, 10, 5), 8, 16), // 160 €, over
+            shift(2, bar, LocalDate.of(year, 11, 20), 8, 16), // 160 €, ahead, in a month with received pay
+            shift(3, bar, LocalDate.of(year, 12, 5), 8, 16), // 160 €, ahead
+            shift(4, bar, LocalDate.of(year + 1, 1, 5), 8, 16), // next year
+        )
+        val received = listOf(PayoutWithJob(Payout(id = 1, jobId = 2, month = november, amountMinor = 5_000), bar))
+        val f = PeriodForecast.of(
+            LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), shifts, emptyList(), hourly + office,
+            EarningsMode.GROSS, received, at(november.atDay(15), 12), warsaw,
+        )
+        assertEquals("ten salaries", 5_000_000L, f.earned["PLN"])
+        assertEquals("November's and December's", 1_000_000L, f.planned["PLN"])
+        assertEquals("October's shift and what arrived for November", 21_000L, f.earned["EUR"])
+        assertEquals("only December's shift", 16_000L, f.planned["EUR"])
+        assertEquals(1, f.plannedShiftCount)
+        // Hours are worked or not whatever was paid: November's shift is still ahead.
+        assertEquals(8 * 60L, f.workedMinutes)
+        assertEquals(1, f.workedShiftCount)
+        assertEquals(3, f.total.shiftCount)
+    }
+
+    @Test
+    fun `a week has shifts and bonuses for its days but no salary`() {
+        val monday = LocalDate.of(2026, 11, 9)
+        val shifts = listOf(
+            shift(1, cafe, monday, 8, 16), shift(2, cafe, monday.plusDays(4), 8, 16), shift(3, cafe, monday.plusDays(7), 8, 16),
+        )
+        val bonuses = listOf(bonus(1, cafe, monday, 1_000), bonus(2, cafe, november.atDay(9), 70_000, wholeMonth = true))
+        val f = PeriodForecast.of(monday, monday.plusDays(6), shifts, bonuses, hourly + office, EarningsMode.GROSS, emptyList(), at(monday.plusDays(1), 12), warsaw)
+        assertEquals(25_000L, f.earned["PLN"])
+        assertEquals(24_000L, f.planned["PLN"])
+        assertEquals(49_000L, f.forecast["PLN"])
+    }
+
+    @Test
+    fun `earned, planned and the forecast list the currencies in one order`() {
+        // Forecast: 300 zł and 160 €. Planned: 60 zł and 160 €.
+        val shifts = listOf(
+            shift(1, cafe, november.atDay(2), 8, 16), shift(2, cafe, november.atDay(20), 8, 10),
+            shift(3, bar, november.atDay(21), 8, 16),
+        )
+        val f = forecast(at(november.atDay(10), 12), shifts)
+        assertEquals(listOf("PLN", "EUR"), f.currencyOrder)
+        assertTrue("planned alone would lead with euros", f.planned["EUR"] > f.planned["PLN"])
+        listOf(f.earned, f.planned).forEach { assertEquals(listOf("PLN", "EUR"), it.byCurrency.keys.toList()) }
     }
 }

@@ -18,6 +18,8 @@ import com.vkurylo.shifttracker.domain.model.Bonus
 import com.vkurylo.shifttracker.domain.model.BonusWithJob
 import com.vkurylo.shifttracker.domain.model.Job
 import com.vkurylo.shifttracker.domain.repository.BonusRepository
+import com.vkurylo.shifttracker.domain.repository.DeletedJob
+import com.vkurylo.shifttracker.domain.repository.JobEntries
 import com.vkurylo.shifttracker.domain.repository.JobRepository
 import com.vkurylo.shifttracker.ui.components.LocalSnackbarController
 import com.vkurylo.shifttracker.ui.components.SnackbarController
@@ -61,8 +63,9 @@ class EditorDeleteWhileLoadingTest {
             override fun observeJobs(): Flow<List<Job>> = flowOf(listOf(job))
             override suspend fun getJob(id: Long): Job? = job
             override suspend fun upsert(job: Job): Long = job.id
-            override suspend fun delete(job: Job) = Unit
-            override suspend fun shiftCount(jobId: Long): Int = 0
+            override suspend fun delete(job: Job): DeletedJob? = null
+            override suspend fun restore(deleted: DeletedJob) = Unit
+            override suspend fun entries(jobId: Long) = JobEntries()
             override suspend fun entryCount(jobId: Long): Int = 0
             override suspend fun latestCurrency(): String? = null
             override suspend fun save(job: Job, pay: com.vkurylo.shifttracker.domain.model.PaySettings): Long = job.id
